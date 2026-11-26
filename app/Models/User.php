@@ -6,6 +6,7 @@ use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
@@ -30,6 +31,19 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
+    // User Roles
+
+    public const ROLE_SUPERADMIN = 'superadmin';
+    public const ROLE_HR_ADMIN = 'hr_admin';
+    public const ROLE_HR_STAFF = 'hr_staff';
+    public const ROLE_EMPLOYEE = 'employee';
+
+    // Account Statuses
+
+    public const STATUS_PENDING = 'pending';
+    public const STATUS_ACTIVE = 'active';
+    public const STATUS_REJECTED = 'rejected';
+    public const STATUS_INACTIVE = 'inactive';
     /**
      * Get the attributes that should be cast.
      *
@@ -39,7 +53,32 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'approved_at' => 'datetime',
             'password' => 'hashed',
         ];
+    }
+
+    //Relationships -- Get the user who approved this account.
+    public function approvedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
+    }
+
+    //Role Checking --- Check if the user has one of the specified roles.
+    public function hasRole(string ...$roles): bool
+    {
+        return in_array($this->role, $roles, true);
+    }
+
+    // Account Status Checking..... Check if the user's account is active....
+    public function isActive(): bool
+    {
+        return $this->account_status === self::STATUS_ACTIVE;
+    }
+
+    // Check if the account is waiting for approval.......
+    public function isPending(): bool
+    {
+        return $this->account_status === self::STATUS_PENDING;
     }
 }
