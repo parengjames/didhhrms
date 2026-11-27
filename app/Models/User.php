@@ -57,6 +57,12 @@ class User extends Authenticatable
             'password' => 'hashed',
         ];
     }
+    
+    // Emloyee Relationship -- Get the employee associated with this user account.
+    public function employee(): BelongsTo
+    {
+        return $this->belongsTo(Employee::class);
+    }
 
     //Relationships -- Get the user who approved this account.
     public function approvedBy(): BelongsTo

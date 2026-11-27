@@ -2,6 +2,7 @@
 
 use App\Http\Middleware\EnsureAccountIsActive;
 use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\EmployeeController;
 
 Route::inertia('/', 'welcome')->name('home');
 
@@ -13,6 +14,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         '/account-pending',
         'auth/account-pending'
     )->name('account.pending');
+
+    Route::get('/employees', [EmployeeController::class, 'index'])
+    ->name('employees.index');
+    
+    Route::get('/employees/create', [EmployeeController::class, 'create'])
+    ->name('employees.create');
 
 });
 
