@@ -1,6 +1,6 @@
-import { Head, Link } from "@inertiajs/react";
-import { Clock, LogOut } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Head, Link } from '@inertiajs/react';
+import { Clock, LogOut } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 //import { logout } from "@/routes/logout";
 
 export default function AccountPending() {

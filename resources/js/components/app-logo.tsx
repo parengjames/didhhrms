@@ -1,4 +1,3 @@
-
 import { usePage } from '@inertiajs/react';
 import AppLogoIcon from '@/components/app-logo-icon';
 
@@ -12,7 +11,7 @@ export default function AppLogo() {
             </div>
 
             <div className="ml-2 grid flex-1 text-left text-sm">
-                <span className="truncate font-semibold leading-tight">
+                <span className="truncate leading-tight font-semibold">
                     {name}
                 </span>
             </div>

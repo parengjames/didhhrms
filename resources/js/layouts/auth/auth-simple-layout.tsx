@@ -1,4 +1,3 @@
-
 import { Link } from '@inertiajs/react';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { home } from '@/routes';
@@ -13,7 +12,6 @@ export default function AuthSimpleLayout({
         <div className="flex min-h-svh flex-col items-center justify-center bg-background px-4 py-8 sm:px-6 md:p-10">
             <div className="w-full max-w-sm">
                 <div className="flex flex-col gap-6 sm:gap-8">
-
                     {/* Hospital Logo and Page Heading */}
                     <div className="flex flex-col items-center gap-4">
                         <Link
@@ -39,10 +37,7 @@ export default function AuthSimpleLayout({
                     </div>
 
                     {/* Authentication Form */}
-                    <div className="w-full">
-                        {children}
-                    </div>
-
+                    <div className="w-full">{children}</div>
                 </div>
             </div>
         </div>
