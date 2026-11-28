@@ -29,14 +29,27 @@ interface EmployeePaginator {
 
 interface Props {
     employees: EmployeePaginator;
+    flash: {
+        success?: string | null;
+    };
 }
 
-export default function EmployeeIndex({ employees }: Props) {
+export default function EmployeeIndex({ employees, flash }: Props) {
     return (
         <>
             <Head title="Employee Management" />
 
             <div className="space-y-6 p-6">
+                {/* Flash Message */}
+                {flash.success && (
+                    <div
+                        role="alert"
+                        className="flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-800 dark:border-green-800 dark:bg-green-900/30 dark:text-green-300"
+                    >
+                        <span>✓</span>
+                        {flash.success}
+                    </div>
+                )}
                 {/* Page Header */}
                 <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                     <div>

@@ -13,7 +13,7 @@ export default function AppLogo() {
 
             <div className="ml-2 grid flex-1 text-left text-sm group-data-[collapsible=icon]:hidden">
                 <span className="truncate leading-tight font-semibold">
-                    {name}
+                    DiDH HRMS
                 </span>
             </div>
         </>
