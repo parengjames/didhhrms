@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureAccountIsActive;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\EmployeeController;
+use App\Http\Controllers\EmploymentRecordController;
 
 Route::inertia('/', 'welcome')->name('home');
 
@@ -26,6 +27,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::get('/employees/{employee}', [EmployeeController::class, 'show'])
     ->name('employees.show');
+
+    Route::get('/employment-records', [EmploymentRecordController::class, 'index'])
+    ->name('employment-records.index');
 
 });
 
