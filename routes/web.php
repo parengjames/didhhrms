@@ -17,20 +17,24 @@ Route::middleware(['auth', 'verified'])->group(function () {
     )->name('account.pending');
 
     Route::get('/employees', [EmployeeController::class, 'index'])
-    ->name('employees.index');
-    
+        ->name('employees.index');
+
     Route::get('/employees/create', [EmployeeController::class, 'create'])
-    ->name('employees.create');
+        ->name('employees.create');
 
     Route::post('/employees', [EmployeeController::class, 'store'])
-    ->name('employees.store'); 
-
-    Route::get('/employees/{employee}', [EmployeeController::class, 'show'])
-    ->name('employees.show');
+        ->name('employees.store');
 
     Route::get('/employment-records', [EmploymentRecordController::class, 'index'])
-    ->name('employment-records.index');
+        ->name('employment-records.index');
 
+    Route::get('/employees/{employee}', [EmployeeController::class, 'show'])
+        ->name('employees.show');
+
+    Route::post(
+        '/employees/{employee}/employment-details',
+        [EmployeeController::class, 'saveEmploymentDetails']
+    )->name('employees.employment-details.save');
 });
 
-require __DIR__.'/settings.php';
+require __DIR__ . '/settings.php';

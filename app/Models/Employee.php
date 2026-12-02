@@ -23,6 +23,7 @@ class Employee extends Model
         'contact_number',
         'email',
         'record_status',
+        'employee_status_id',
     ];
 
     protected function casts(): array
@@ -70,5 +71,10 @@ class Employee extends Model
     public function user(): HasOne
     {
         return $this->hasOne(User::class);
+    }
+
+    public function employeeStatus(): BelongsTo
+    {
+        return $this->belongsTo(EmployeeStatus::class);
     }
 }

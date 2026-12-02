@@ -13,9 +13,9 @@ class Department extends Model
         'status',
     ];
 
-    public function sections(): HasMany
+    public function divisions(): HasMany
     {
-        return $this->hasMany(Section::class);
+        return $this->hasMany(Division::class);
     }
 
     public function assignments(): HasMany

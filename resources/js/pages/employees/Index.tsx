@@ -127,12 +127,12 @@ export default function EmployeeIndex({ employees, flash }: Props) {
                                             </td>
 
                                             <td className="px-6 py-4">
-                                                <button
-                                                    type="button"
+                                                <Link
+                                                    href={`/employees/${employee.id}`}
                                                     className="font-medium text-[#367c3c] hover:underline dark:text-green-400"
                                                 >
                                                     View
-                                                </button>
+                                                </Link>
                                             </td>
                                         </tr>
                                     ))

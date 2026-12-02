@@ -9,11 +9,15 @@ class EmployeeEmploymentAssignment extends Model
 {
     protected $fillable = [
         'employee_employment_id',
+        'position_id',
+        'job_level_id',
         'department_id',
-        'section_id',
+        'division_id',
         'shift_schedule_id',
         'effective_from',
         'effective_to',
+        'immediate_supervisor',
+        'work_location',
         'remarks',
     ];
 
@@ -40,13 +44,18 @@ class EmployeeEmploymentAssignment extends Model
         return $this->belongsTo(Department::class);
     }
 
-    public function section(): BelongsTo
+    public function division(): BelongsTo
     {
-        return $this->belongsTo(Section::class);
+        return $this->belongsTo(Division::class, 'division_id');
     }
 
     public function shiftSchedule(): BelongsTo
     {
         return $this->belongsTo(ShiftSchedule::class);
+    }
+
+    public function jobLevel(): BelongsTo
+    {
+        return $this->belongsTo(JobLevel::class);
     }
 }

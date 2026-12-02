@@ -9,6 +9,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class EmployeeController extends Controller
 {
@@ -103,5 +104,226 @@ class EmployeeController extends Controller
         return redirect()
             ->route('employees.index')
             ->with('success', 'Employee successfully added.');
+    }
+
+    // Display the specified employee details.
+    public function show(Employee $employee): Response
+    {
+        $employee->load([
+            'gender',
+            'civilStatus',
+            'nationality',
+            'addresses',
+            'employeeStatus',
+            'employments.employmentStatus',
+            'employments.assignments.position',
+            'employments.assignments.department',
+            'employments.assignments.division',
+            'employments.assignments.jobLevel',
+            'employments.assignments.shiftSchedule',
+        ]);
+
+        return Inertia::render('employees/Show', [
+            'employee' => $employee,
+
+            'employmentOptions' => [
+                'employeeStatuses' => \App\Models\EmployeeStatus::where('status', 'active')
+                    ->orderBy('name')
+                    ->get(['id', 'name']),
+
+                'employmentStatuses' => \App\Models\EmploymentStatus::where('status', 'active')
+                    ->orderBy('name')
+                    ->get(['id', 'name']),
+
+                'positions' => \App\Models\Position::where('status', 'active')
+                    ->orderBy('position_name')
+                    ->get(['id', 'position_name']),
+
+                'departments' => \App\Models\Department::where('status', 'active')
+                    ->orderBy('department_name')
+                    ->get(['id', 'department_name']),
+
+                'divisions' => \App\Models\Division::where('status', 'active')
+                    ->orderBy('division_name')
+                    ->get(['id', 'department_id', 'division_name']),
+
+                'jobLevels' => \App\Models\JobLevel::where('status', 'active')
+                    ->orderBy('name')
+                    ->get(['id', 'name']),
+
+                'shiftSchedules' => \App\Models\ShiftSchedule::where('status', 'active')
+                    ->orderBy('name')
+                    ->get(['id', 'name', 'start_time', 'end_time']),
+            ],
+        ]);
+    }
+
+    // Save the employment details of the specified employee.
+    public function saveEmploymentDetails(
+        Request $request,
+        Employee $employee
+    ): RedirectResponse {
+        $validated = $request->validate([
+            // Employee Information
+            'employee_status_id' => [
+                'nullable',
+                'exists:employee_statuses,id',
+            ],
+
+            // Employment Information
+            'employment_status_id' => [
+                'nullable',
+                'exists:employment_statuses,id',
+            ],
+            'date_hired' => ['nullable', 'date'],
+            'date_regularization' => ['nullable', 'date'],
+            'separation_date' => ['nullable', 'date'],
+
+            // Assignment Information
+            'position_id' => ['nullable', 'exists:positions,id'],
+            'department_id' => ['nullable', 'exists:departments,id'],
+            'division_id' => [
+                'nullable',
+                Rule::exists('divisions', 'id')
+                    ->where(fn($query) => $query->where(
+                        'department_id',
+                        $request->input('department_id')
+                    )),
+            ],
+            'job_level_id' => ['nullable', 'exists:job_levels,id'],
+            'shift_schedule_id' => [
+                'nullable',
+                'exists:shift_schedules,id',
+            ],
+            'immediate_supervisor' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+            'work_location' => [
+                'nullable',
+                'string',
+                'max:255',
+            ],
+        ]);
+
+        DB::transaction(function () use ($validated, $employee) {
+
+            // 1. Update Employee Status.
+            $employee->update([
+                'employee_status_id' =>
+                $validated['employee_status_id'] ?? null,
+            ]);
+
+            // 2. Find the latest employment record.
+            $employment = $employee->employments()
+                ->latest('id')
+                ->first();
+
+            $employmentData = [
+                'date_hired' => $validated['date_hired'] ?? null,
+                'date_regularization' =>
+                $validated['date_regularization'] ?? null,
+                'separation_date' =>
+                $validated['separation_date'] ?? null,
+                'employment_status_id' =>
+                $validated['employment_status_id'] ?? null,
+            ];
+
+            if ($employment) {
+                $employment->update($employmentData);
+            } else {
+                $employment = $employee->employments()
+                    ->create($employmentData);
+            }
+
+            // 3. Prepare assignment information.
+            $assignmentData = [
+                'position_id' => $validated['position_id'] ?? null,
+                'department_id' => $validated['department_id'] ?? null,
+                'division_id' => $validated['division_id'] ?? null,
+                'job_level_id' => $validated['job_level_id'] ?? null,
+                'shift_schedule_id' =>
+                $validated['shift_schedule_id'] ?? null,
+                'immediate_supervisor' =>
+                $validated['immediate_supervisor'] ?? null,
+                'work_location' =>
+                $validated['work_location'] ?? null,
+            ];
+
+            $hasAssignmentData = collect($assignmentData)
+                ->contains(fn($value) => $value !== null && $value !== '');
+
+            // 4. Find the current assignment.
+            $currentAssignment = $employment->assignments()
+                ->whereNull('effective_to')
+                ->latest('id')
+                ->first();
+
+            if (!$hasAssignmentData) {
+                // If HR clears all assignment fields,
+                // close the current assignment without deleting history.
+                if ($currentAssignment) {
+                    $currentStart = $currentAssignment->effective_from;
+
+                    $currentAssignment->update([
+                        'effective_to' => $currentStart &&
+                            $currentStart->toDateString() >= now()->toDateString()
+                            ? now()->toDateString()
+                            : now()->subDay()->toDateString(),
+                    ]);
+                }
+
+                return;
+            }
+
+            if ($currentAssignment) {
+                $hasChanges = collect($assignmentData)->contains(
+                    fn($value, $key) =>
+                    (string) ($currentAssignment->{$key} ?? '') !==
+                        (string) ($value ?? '')
+                );
+
+                if (!$hasChanges) {
+                    return;
+                }
+
+                $currentStart = $currentAssignment->effective_from;
+
+                // If the assignment started today or in the future,
+                // update it instead of creating overlapping history.
+                if (
+                    $currentStart &&
+                    $currentStart->toDateString() >= now()->toDateString()
+                ) {
+                    $currentAssignment->update($assignmentData);
+
+                    return;
+                }
+
+                // Close the previous assignment.
+                $currentAssignment->update([
+                    'effective_to' => now()->subDay()->toDateString(),
+                ]);
+            }
+
+            // 5. Create the new assignment.
+            $effectiveFrom = $employment->date_hired
+                ? $employment->date_hired->toDateString()
+                : now()->toDateString();
+
+            if ($currentAssignment) {
+                $effectiveFrom = now()->toDateString();
+            }
+
+            $employment->assignments()->create([
+                ...$assignmentData,
+                'effective_from' => $effectiveFrom,
+            ]);
+        });
+
+        return redirect()
+            ->back()
+            ->with('success', 'Employment details successfully saved.');
     }
 }
