@@ -1,9 +1,26 @@
-import { Link } from '@inertiajs/react';
-import { BookOpen, FolderGit2, LayoutGrid, Users } from 'lucide-react';
-import AppLogo from '@/components/app-logo';
-import { NavFooter } from '@/components/nav-footer';
-import { NavMain } from '@/components/nav-main';
-import { NavUser } from '@/components/nav-user';
+import { Link } from "@inertiajs/react";
+import {
+    BookOpen,
+    BriefcaseBusiness,
+    Building2,
+    CalendarCheck,
+    ClipboardCheck,
+    Clock,
+    FolderGit2,
+    Layers,
+    LayoutGrid,
+    Network,
+    Settings,
+    UserCheck,
+    UserCog,
+    Users,
+} from "lucide-react";
+
+import AppLogo from "@/components/app-logo";
+import { NavFooter } from "@/components/nav-footer";
+import { NavMain } from "@/components/nav-main";
+import { NavUser } from "@/components/nav-user";
+
 import {
     Sidebar,
     SidebarContent,
@@ -12,34 +29,87 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
-} from '@/components/ui/sidebar';
-import { dashboard } from '@/routes';
-import type { NavItem } from '@/types';
+} from "@/components/ui/sidebar";
+
+import { dashboard } from "@/routes";
+import type { NavItem } from "@/types";
 
 const mainNavItems: NavItem[] = [
     {
-        title: 'Dashboard',
+        title: "Dashboard",
         href: dashboard(),
         icon: LayoutGrid,
     },
     {
-        title: 'Employees',
-        href: '/employees',
+        title: "Employees",
+        href: "/employees",
         icon: Users,
+    },
+    {
+        title: "User Management",
+        href: "/users",
+        icon: UserCog,
+    },
+    {
+        title: "Leave Management",
+        href: "/leaves",
+        icon: CalendarCheck,
+    },
+    {
+        title: "Configurations",
+        href: "/configurations",
+        icon: Settings,
+        children: [
+            {
+                title: "Departments",
+                href: "/configurations/departments",
+                icon: Building2,
+            },
+            {
+                title: "Divisions",
+                href: "/configurations/divisions",
+                icon: Network,
+            },
+            {
+                title: "Positions / Job Titles",
+                href: "/configurations/positions",
+                icon: BriefcaseBusiness,
+            },
+            {
+                title: "Job Levels / Ranks",
+                href: "/configurations/job-levels",
+                icon: Layers,
+            },
+            {
+                title: "Shift Schedules",
+                href: "/configurations/shift-schedules",
+                icon: Clock,
+            },
+            {
+                title: "Employment Statuses",
+                href: "/configurations/employment-statuses",
+                icon: ClipboardCheck,
+            },
+            {
+                title: "Employee Statuses",
+                href: "/configurations/employee-statuses",
+                icon: UserCheck,
+            },
+        ],
     },
 ];
 
 const footerNavItems: NavItem[] = [
-    {
-        title: 'Repository',
-        href: 'https://github.com/laravel/react-starter-kit',
-        icon: FolderGit2,
-    },
-    {
-        title: 'Documentation',
-        href: 'https://laravel.com/docs/starter-kits#react',
-        icon: BookOpen,
-    },
+    // {
+    //     title: 'Repository',
+    //     href: 'https://github.com/laravel/react-starter-kit',
+    //     icon: FolderGit2,
+    // },
+    // {
+    //     title: 'Documentation',
+    //     href: 'https://laravel.com/docs/starter-kits#react',
+    //     icon: BookOpen,
+    // },
 ];
 
 export function AppSidebar() {
