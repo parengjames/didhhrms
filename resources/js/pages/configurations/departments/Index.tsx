@@ -1,6 +1,6 @@
 import { Head, router } from "@inertiajs/react";
 import type { FormDataConvertible } from "@inertiajs/core";
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Search, Pencil, Trash2, X, Building2 } from "lucide-react";
 
 interface Department {
@@ -34,6 +34,7 @@ interface Props {
     };
     sort: string;
     direction: "asc" | "desc";
+    search: string;
 }
 
 interface DepartmentForm {
@@ -54,24 +55,46 @@ export default function DepartmentIndex({
     flash,
     sort,
     direction,
+    search: initialSearch,
 }: Props) {
-    const [search, setSearch] = useState("");
+    const [search, setSearch] = useState(initialSearch);
+    const isFirstRender = useRef(true);
+
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [editingDepartment, setEditingDepartment] =
         useState<Department | null>(null);
+    const [departmentToDelete, setDepartmentToDelete] =
+        useState<Department | null>(null);
+    const [deleting, setDeleting] = useState(false);
     const [form, setForm] = useState<DepartmentForm>(emptyForm);
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [processing, setProcessing] = useState(false);
 
-    const filteredDepartments = useMemo(() => {
-        const keyword = search.toLowerCase().trim();
+    // Server-side search
+    useEffect(() => {
+        if (isFirstRender.current) {
+            isFirstRender.current = false;
+            return;
+        }
 
-        if (!keyword) return departments.data;
+        const timeout = window.setTimeout(() => {
+            router.get(
+                "/configurations/departments",
+                {
+                    search,
+                    sort,
+                    direction,
+                },
+                {
+                    preserveState: true,
+                    preserveScroll: true,
+                    replace: true,
+                }
+            );
+        }, 300);
 
-        return departments.data.filter((department) =>
-            department.department_name.toLowerCase().includes(keyword)
-        );
-    }, [departments.data, search]);
+        return () => window.clearTimeout(timeout);
+    }, [search]);
 
     // Handle sorting
     const handleSort = (column: string) => {
@@ -81,6 +104,7 @@ export default function DepartmentIndex({
         router.get(
             "/configurations/departments",
             {
+                search,
                 sort: column,
                 direction: newDirection,
             },
@@ -152,14 +176,25 @@ export default function DepartmentIndex({
         }
     };
 
+    // Open delete confirmation modal
     const handleDelete = (department: Department) => {
-        const confirmed = window.confirm(
-            `Are you sure you want to delete ${department.department_name}?`
-        );
+        setDepartmentToDelete(department);
+    };
 
-        if (!confirmed) return;
+    // Confirm and delete department
+    const confirmDelete = () => {
+        if (!departmentToDelete) return;
 
-        router.delete(`/configurations/departments/${department.id}`);
+        setDeleting(true);
+
+        router.delete(`/configurations/departments/${departmentToDelete.id}`, {
+            onSuccess: () => {
+                setDepartmentToDelete(null);
+            },
+            onFinish: () => {
+                setDeleting(false);
+            },
+        });
     };
 
     const handleStatusToggle = (department: Department) => {
@@ -294,8 +329,8 @@ export default function DepartmentIndex({
                             </thead>
 
                             <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                                {filteredDepartments.length > 0 ? (
-                                    filteredDepartments.map((department) => (
+                                {departments.data.length > 0 ? (
+                                    departments.data.map((department) => (
                                         <tr
                                             key={department.id}
                                             className="hover:bg-gray-50 dark:hover:bg-[#263329]"
@@ -537,6 +572,67 @@ export default function DepartmentIndex({
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+            {/* Delete Confirmation Modal */}
+            {departmentToDelete && (
+                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
+                    <div
+                        role="alertdialog"
+                        aria-modal="true"
+                        aria-labelledby="delete-modal-title"
+                        className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-[#171b18]"
+                    >
+                        {/* Modal Header */}
+                        <div className="mb-4 flex items-center gap-3">
+                            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-100 text-red-600 dark:bg-red-900/30 dark:text-red-400">
+                                <Trash2 size={22} />
+                            </div>
+
+                            <div>
+                                <h2
+                                    id="delete-modal-title"
+                                    className="text-lg font-semibold text-gray-900 dark:text-white"
+                                >
+                                    Delete Department?
+                                </h2>
+
+                                <p className="text-sm text-gray-500 dark:text-gray-400">
+                                    This action cannot be undone.
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Confirmation Message */}
+                        <p className="mb-6 text-sm leading-relaxed text-gray-600 dark:text-gray-300">
+                            Are you sure you want to delete{" "}
+                            <span className="font-semibold text-gray-900 dark:text-white">
+                                {departmentToDelete.department_name}
+                            </span>
+                            ? This department will be permanently removed.
+                        </p>
+
+                        {/* Modal Actions */}
+                        <div className="flex justify-end gap-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+                            <button
+                                type="button"
+                                disabled={deleting}
+                                onClick={() => setDepartmentToDelete(null)}
+                                className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                type="button"
+                                disabled={deleting}
+                                onClick={confirmDelete}
+                                className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                            >
+                                {deleting ? "Deleting..." : "Yes, Delete"}
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}

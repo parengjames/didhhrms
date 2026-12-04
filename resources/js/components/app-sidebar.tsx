@@ -95,6 +95,11 @@ const mainNavItems: NavItem[] = [
                 href: "/configurations/employee-statuses",
                 icon: UserCheck,
             },
+            {
+                title: 'Tax Statuses',
+                href: '/configurations/tax-statuses',
+                icon: ClipboardCheck,
+            },
         ],
     },
 ];

@@ -54,6 +54,12 @@ const configurationItems = [
         href: "/configurations/employee-statuses",
         icon: UserCheck,
     },
+    {
+        title: "Tax Statuses",
+        description: "Manage employee tax classifications.",
+        href: "/configurations/tax-statuses",
+        icon: ClipboardCheck,
+    }
 ];
 
 export default function ConfigurationsIndex() {

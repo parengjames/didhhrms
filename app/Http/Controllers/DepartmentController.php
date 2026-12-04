@@ -11,7 +11,8 @@ use Inertia\Response;
 
 class DepartmentController extends Controller
 {
-    // Display a listing of the departments with sorting and pagination.
+
+    // Display a listing of departments with search, sorting, and pagination.
     public function index(Request $request): Response
     {
         $allowedSortColumns = [
@@ -20,34 +21,43 @@ class DepartmentController extends Controller
             'assignments_count',
             'status',
         ];
-    
+
         $sortBy = $request->query('sort', 'department_name');
         $sortDirection = $request->query('direction', 'asc');
-    
+        $search = trim((string) $request->query('search', ''));
+
         if (!in_array($sortBy, $allowedSortColumns, true)) {
             $sortBy = 'department_name';
         }
-    
+
         if (!in_array($sortDirection, ['asc', 'desc'], true)) {
             $sortDirection = 'asc';
         }
-    
+
         $departments = Department::withCount([
             'divisions',
             'assignments',
         ])
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(
+                    'department_name',
+                    'like',
+                    "%{$search}%"
+                );
+            })
             ->orderBy($sortBy, $sortDirection)
             ->orderBy('id')
             ->paginate(10)
             ->withQueryString();
-    
+
         return Inertia::render('configurations/departments/Index', [
             'departments' => $departments,
             'sort' => $sortBy,
             'direction' => $sortDirection,
+            'search' => $search,
         ]);
     }
-    
+
 
     // Store a new department.
     public function store(Request $request): RedirectResponse

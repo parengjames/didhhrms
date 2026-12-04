@@ -15,12 +15,7 @@ class ShiftSchedule extends Model
         'status',
     ];
 
-    protected function casts(): array
-    {
-        return [];
-    }
-
-    public function assignments(): HasMany
+    public function employmentAssignments(): HasMany
     {
         return $this->hasMany(EmployeeEmploymentAssignment::class);
     }
