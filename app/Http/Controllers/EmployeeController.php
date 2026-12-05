@@ -13,22 +13,88 @@ use Illuminate\Validation\Rule;
 
 class EmployeeController extends Controller
 {
-    // Display the employee list.....
-    public function index(): Response
+    // Display a listing of employees with search, sorting, and pagination.
+    public function index(Request $request): Response
     {
-        $employees = Employee::with([
+        $allowedSortColumns = [
+            'employee_id',
+            'employee_name',
+            'email',
             'gender',
-            'civilStatus',
-            'nationality',
-            'employments.employmentStatus',
-        ])
-            ->latest()
-            ->paginate(10);
+            'status',
+        ];
+
+        $sortBy = $request->query('sort', 'employee_id');
+        $sortDirection = $request->query('direction', 'asc');
+        $search = trim((string) $request->query('search', ''));
+
+        if (!in_array($sortBy, $allowedSortColumns, true)) {
+            $sortBy = 'employee_id';
+        }
+
+        if (!in_array($sortDirection, ['asc', 'desc'], true)) {
+            $sortDirection = 'asc';
+        }
+
+        $employees = Employee::query()
+            ->with([
+                'gender',
+                'civilStatus',
+                'nationality',
+                'employments.employmentStatus',
+            ])
+            ->when($search !== '', function ($query) use ($search) {
+                $query->where(function ($subQuery) use ($search) {
+                    $subQuery
+                        ->where('employee_id', 'like', "%{$search}%")
+                        ->orWhere('first_name', 'like', "%{$search}%")
+                        ->orWhere('middle_name', 'like', "%{$search}%")
+                        ->orWhere('last_name', 'like', "%{$search}%")
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhereHas('gender', function ($genderQuery) use ($search) {
+                            $genderQuery->where('name', 'like', "%{$search}%");
+                        });
+                });
+            });
+
+        // Apply sorting
+        switch ($sortBy) {
+            case 'employee_name':
+                $employees
+                    ->orderBy('last_name', $sortDirection)
+                    ->orderBy('first_name', $sortDirection);
+                break;
+
+            case 'gender':
+                $employees->orderBy(
+                    \App\Models\Gender::select('name')
+                        ->whereColumn('genders.id', 'employees.gender_id'),
+                    $sortDirection
+                );
+                break;
+
+            case 'status':
+                $employees->orderBy('record_status', $sortDirection);
+                break;
+
+            default:
+                $employees->orderBy($sortBy, $sortDirection);
+                break;
+        }
+
+        $employees = $employees
+            ->orderBy('id', 'asc')
+            ->paginate(10)
+            ->withQueryString();
 
         return Inertia::render('employees/Index', [
             'employees' => $employees,
+            'sort' => $sortBy,
+            'direction' => $sortDirection,
+            'search' => $search,
         ]);
     }
+
 
     //Display the employee creation form
     public function create(): Response

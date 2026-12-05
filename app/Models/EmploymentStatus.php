@@ -9,11 +9,15 @@ class EmploymentStatus extends Model
 {
     protected $fillable = [
         'name',
-        'description',
+        'status',
     ];
 
     public function employees(): HasMany
     {
         return $this->hasMany(Employee::class);
+    }
+    public function employeeEmployments(): HasMany
+    {
+        return $this->hasMany(EmployeeEmployment::class);
     }
 }

@@ -87,6 +87,88 @@ function displayTime(time: string | null): string {
     return `${formatted.time} ${formatted.period}`;
 }
 
+interface TimePickerProps {
+    value: string;
+    period: "AM" | "PM";
+    onTimeChange: (value: string) => void;
+    onPeriodChange: (value: "AM" | "PM") => void;
+}
+
+function TimePicker({
+    value,
+    period,
+    onTimeChange,
+    onPeriodChange,
+}: TimePickerProps) {
+    const selectClass =
+        "min-w-0 rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none transition focus:border-[#367c3c] focus:ring-2 focus:ring-[#367c3c]/20 dark:border-gray-600 dark:bg-[#202720] dark:text-white";
+
+    return (
+        <div className="flex w-full items-center gap-2 rounded-lg border border-gray-300 bg-white p-2 dark:border-gray-600 dark:bg-[#202720]">
+            <select
+                value={value.split(":")[0] || ""}
+                onChange={(event) => {
+                    const minutes = value.split(":")[1] || "00";
+                    onTimeChange(
+                        event.target.value
+                            ? `${event.target.value}:${minutes}`
+                            : ""
+                    );
+                }}
+                className={`${selectClass} flex-1 border-0`}
+            >
+                <option value="">Hour</option>
+                {Array.from({ length: 12 }, (_, index) => {
+                    const hour = String(index + 1).padStart(2, "0");
+
+                    return (
+                        <option key={hour} value={hour}>
+                            {hour}
+                        </option>
+                    );
+                })}
+            </select>
+
+            <span className="font-semibold text-gray-400">:</span>
+
+            <select
+                value={value.split(":")[1] || ""}
+                onChange={(event) => {
+                    const hour = value.split(":")[0] || "12";
+                    onTimeChange(
+                        event.target.value
+                            ? `${hour}:${event.target.value}`
+                            : ""
+                    );
+                }}
+                className={`${selectClass} flex-1 border-0`}
+            >
+                <option value="">Min</option>
+                {Array.from({ length: 60 }, (_, index) => {
+                    const minute = String(index).padStart(2, "0");
+
+                    return (
+                        <option key={minute} value={minute}>
+                            {minute}
+                        </option>
+                    );
+                })}
+            </select>
+
+            <select
+                value={period}
+                onChange={(event) =>
+                    onPeriodChange(event.target.value as "AM" | "PM")
+                }
+                className={`${selectClass} w-20 border-0`}
+            >
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+            </select>
+        </div>
+    );
+}
+
 export default function ShiftScheduleIndex({
     shiftSchedules,
     flash,
@@ -600,35 +682,19 @@ export default function ShiftScheduleIndex({
                                     Start Time
                                 </label>
 
-                                <div className="grid grid-cols-[1fr_100px] gap-2">
-                                    <input
-                                        type="text"
-                                        value={form.start_time}
-                                        onChange={(event) =>
-                                            setForm({
-                                                ...form,
-                                                start_time: event.target.value,
-                                            })
-                                        }
-                                        placeholder="HH:MM"
-                                        className={inputClass}
-                                    />
-
-                                    <select
-                                        value={form.start_period}
-                                        onChange={(event) =>
-                                            setForm({
-                                                ...form,
-                                                start_period: event.target
-                                                    .value as "AM" | "PM",
-                                            })
-                                        }
-                                        className={inputClass}
-                                    >
-                                        <option value="AM">AM</option>
-                                        <option value="PM">PM</option>
-                                    </select>
-                                </div>
+                                <TimePicker
+                                    value={form.start_time}
+                                    period={form.start_period}
+                                    onTimeChange={(value) =>
+                                        setForm({ ...form, start_time: value })
+                                    }
+                                    onPeriodChange={(value) =>
+                                        setForm({
+                                            ...form,
+                                            start_period: value,
+                                        })
+                                    }
+                                />
 
                                 {errors.start_time && (
                                     <p className="mt-1 text-xs text-red-500">
@@ -643,35 +709,16 @@ export default function ShiftScheduleIndex({
                                     End Time
                                 </label>
 
-                                <div className="grid grid-cols-[1fr_100px] gap-2">
-                                    <input
-                                        type="text"
-                                        value={form.end_time}
-                                        onChange={(event) =>
-                                            setForm({
-                                                ...form,
-                                                end_time: event.target.value,
-                                            })
-                                        }
-                                        placeholder="HH:MM"
-                                        className={inputClass}
-                                    />
-
-                                    <select
-                                        value={form.end_period}
-                                        onChange={(event) =>
-                                            setForm({
-                                                ...form,
-                                                end_period: event.target
-                                                    .value as "AM" | "PM",
-                                            })
-                                        }
-                                        className={inputClass}
-                                    >
-                                        <option value="AM">AM</option>
-                                        <option value="PM">PM</option>
-                                    </select>
-                                </div>
+                                <TimePicker
+                                    value={form.end_time}
+                                    period={form.end_period}
+                                    onTimeChange={(value) =>
+                                        setForm({ ...form, end_time: value })
+                                    }
+                                    onPeriodChange={(value) =>
+                                        setForm({ ...form, end_period: value })
+                                    }
+                                />
 
                                 {errors.end_time && (
                                     <p className="mt-1 text-xs text-red-500">

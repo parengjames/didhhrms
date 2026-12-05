@@ -9,6 +9,9 @@ use App\Http\Controllers\DivisionController;
 use App\Http\Controllers\PositionController;
 use App\Http\Controllers\JobLevelController;
 use App\Http\Controllers\ShiftScheduleController;
+use App\Http\Controllers\EmploymentStatusController;
+use App\Http\Controllers\EmployeeStatusController;
+use App\Http\Controllers\TaxStatusController;
 
 Route::inertia('/', 'welcome')->name('home');
 
@@ -109,6 +112,61 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::delete('/configurations/shift-schedules/{shiftSchedule}', [ShiftScheduleController::class, 'destroy'])
             ->name('configurations.shift-schedules.destroy');
+
+        // Employment Status Management
+        Route::get(
+            '/configurations/employment-statuses',
+            [EmploymentStatusController::class, 'index']
+        )->name('configurations.employment-statuses.index');
+
+        Route::post(
+            '/configurations/employment-statuses',
+            [EmploymentStatusController::class, 'store']
+        )->name('configurations.employment-statuses.store');
+
+        Route::put(
+            '/configurations/employment-statuses/{employmentStatus}',
+            [EmploymentStatusController::class, 'update']
+        )->name('configurations.employment-statuses.update');
+
+        Route::delete(
+            '/configurations/employment-statuses/{employmentStatus}',
+            [EmploymentStatusController::class, 'destroy']
+        )->name('configurations.employment-statuses.destroy');
+
+        // Employee Status Management
+        Route::get(
+            '/configurations/employee-statuses',
+            [EmployeeStatusController::class, 'index']
+        )->name('configurations.employee-statuses.index');
+
+        Route::post(
+            '/configurations/employee-statuses',
+            [EmployeeStatusController::class, 'store']
+        )->name('configurations.employee-statuses.store');
+
+        Route::put(
+            '/configurations/employee-statuses/{employeeStatus}',
+            [EmployeeStatusController::class, 'update']
+        )->name('configurations.employee-statuses.update');
+
+        Route::delete(
+            '/configurations/employee-statuses/{employeeStatus}',
+            [EmployeeStatusController::class, 'destroy']
+        )->name('configurations.employee-statuses.destroy');
+
+        // Tax Status Management
+        Route::get('/configurations/tax-statuses', [TaxStatusController::class, 'index'])
+            ->name('configurations.tax-statuses.index');
+
+        Route::post('/configurations/tax-statuses', [TaxStatusController::class, 'store'])
+            ->name('configurations.tax-statuses.store');
+
+        Route::put('/configurations/tax-statuses/{taxStatus}', [TaxStatusController::class, 'update'])
+            ->name('configurations.tax-statuses.update');
+
+        Route::delete('/configurations/tax-statuses/{taxStatus}', [TaxStatusController::class, 'destroy'])
+            ->name('configurations.tax-statuses.destroy');
     });
 });
 

@@ -1,4 +1,6 @@
-import { Head, Link } from "@inertiajs/react";
+import { Head, Link, router } from "@inertiajs/react";
+import { useEffect, useRef, useState } from "react";
+import { Search } from "lucide-react";
 
 interface Employee {
     id: number;
@@ -32,9 +34,68 @@ interface Props {
     flash: {
         success?: string | null;
     };
+    sort: string;
+    direction: "asc" | "desc";
+    search: string;
 }
 
-export default function EmployeeIndex({ employees, flash }: Props) {
+export default function EmployeeIndex({
+    employees,
+    flash,
+    sort,
+    direction,
+    search: initialSearch,
+}: Props) {
+    const [search, setSearch] = useState(initialSearch);
+    const isFirstRender = useRef(true);
+
+    // Server-side search with 300ms debounce
+    useEffect(() => {
+        if (isFirstRender.current) {
+            isFirstRender.current = false;
+            return;
+        }
+
+        const timeout = window.setTimeout(() => {
+            router.get(
+                "/employees",
+                { search, sort, direction },
+                {
+                    preserveState: true,
+                    preserveScroll: true,
+                    replace: true,
+                }
+            );
+        }, 300);
+
+        return () => window.clearTimeout(timeout);
+    }, [search]);
+
+    // Column sorting
+    const handleSort = (column: string) => {
+        const newDirection =
+            sort === column && direction === "asc" ? "desc" : "asc";
+
+        router.get(
+            "/employees",
+            {
+                search,
+                sort: column,
+                direction: newDirection,
+            },
+            {
+                preserveState: true,
+                preserveScroll: true,
+            }
+        );
+    };
+
+    // Sorting indicator
+    const getSortIcon = (column: string) => {
+        if (sort !== column) return "↕";
+
+        return direction === "asc" ? "↑" : "↓";
+    };
     return (
         <>
             <Head title="Employee Management" />
@@ -72,13 +133,33 @@ export default function EmployeeIndex({ employees, flash }: Props) {
                 {/* Employee Table Card */}
                 <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-[#171b18]">
                     {/* Card Header */}
-                    <div className="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
-                        <h2 className="font-semibold text-gray-800 dark:text-gray-100">
-                            Employee Records
-                        </h2>
-                        <p className="text-sm text-gray-500 dark:text-gray-400">
-                            {employees.total} total employees
-                        </p>
+                    <div className="flex flex-col justify-between gap-4 border-b border-gray-200 px-6 py-4 sm:flex-row sm:items-center dark:border-gray-700">
+                        <div>
+                            <h2 className="font-semibold text-gray-800 dark:text-gray-100">
+                                Employee Records
+                            </h2>
+
+                            <p className="text-sm text-gray-500 dark:text-gray-400">
+                                {employees.total} total employees
+                            </p>
+                        </div>
+
+                        <div className="relative w-full sm:max-w-xs">
+                            <Search
+                                size={18}
+                                className="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400"
+                            />
+
+                            <input
+                                type="text"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                placeholder="Search employees..."
+                                className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pr-3 pl-10 text-sm text-gray-900 outline-none transition focus:border-[#367c3c] focus:ring-2 focus:ring-[#367c3c]/20 dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                            />
+                        </div>
                     </div>
 
                     {/* Table */}
@@ -86,11 +167,46 @@ export default function EmployeeIndex({ employees, flash }: Props) {
                         <table className="w-full text-left text-sm">
                             <thead className="bg-gray-50 text-xs uppercase text-gray-600 dark:bg-[#202720] dark:text-gray-300">
                                 <tr>
-                                    <th className="px-6 py-3">Employee ID</th>
-                                    <th className="px-6 py-3">Employee Name</th>
-                                    <th className="px-6 py-3">Email</th>
-                                    <th className="px-6 py-3">Gender</th>
-                                    <th className="px-6 py-3">Status</th>
+                                    <th
+                                        onClick={() =>
+                                            handleSort("employee_id")
+                                        }
+                                        className="cursor-pointer px-6 py-3 hover:text-[#367c3c]"
+                                    >
+                                        Employee ID {getSortIcon("employee_id")}
+                                    </th>
+
+                                    <th
+                                        onClick={() =>
+                                            handleSort("employee_name")
+                                        }
+                                        className="cursor-pointer px-6 py-3 hover:text-[#367c3c]"
+                                    >
+                                        Employee Name{" "}
+                                        {getSortIcon("employee_name")}
+                                    </th>
+
+                                    <th
+                                        onClick={() => handleSort("email")}
+                                        className="cursor-pointer px-6 py-3 hover:text-[#367c3c]"
+                                    >
+                                        Email {getSortIcon("email")}
+                                    </th>
+
+                                    <th
+                                        onClick={() => handleSort("gender")}
+                                        className="cursor-pointer px-6 py-3 hover:text-[#367c3c]"
+                                    >
+                                        Gender {getSortIcon("gender")}
+                                    </th>
+
+                                    <th
+                                        onClick={() => handleSort("status")}
+                                        className="cursor-pointer px-6 py-3 hover:text-[#367c3c]"
+                                    >
+                                        Status {getSortIcon("status")}
+                                    </th>
+
                                     <th className="px-6 py-3">Action</th>
                                 </tr>
                             </thead>
@@ -142,7 +258,9 @@ export default function EmployeeIndex({ employees, flash }: Props) {
                                             colSpan={6}
                                             className="px-6 py-10 text-center text-gray-500 dark:text-gray-400"
                                         >
-                                            No employee records found.
+                                            {search
+                                                ? "No matching employee records found."
+                                                : "No employee records found."}
                                         </td>
                                     </tr>
                                 )}
