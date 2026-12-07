@@ -18,6 +18,7 @@ class Employee extends Model
         'gender_id',
         'civil_status_id',
         'nationality_id',
+        'religion',
         'date_of_birth',
         'place_of_birth',
         'contact_number',
@@ -76,5 +77,10 @@ class Employee extends Model
     public function employeeStatus(): BelongsTo
     {
         return $this->belongsTo(EmployeeStatus::class);
+    }
+
+    public function emergencyContacts(): HasMany
+    {
+        return $this->hasMany(EmployeeEmergencyContact::class);
     }
 }

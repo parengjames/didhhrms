@@ -107,12 +107,98 @@ class EmployeeController extends Controller
     }
 
     // Store a newly created employee in the database....
-
     public function store(Request $request): RedirectResponse
     {
         // Validate employee and address information.
         $validated = $request->validate([
             'employee_id' => ['required', 'string', 'max:50', 'unique:employees,employee_id'],
+            'first_name' => ['required', 'string', 'max:100'],
+            'middle_name' => ['nullable', 'string', 'max:100'],
+            'last_name' => ['required', 'string', 'max:100'],
+            'gender_id' => ['required', 'exists:genders,id'],
+            'civil_status_id' => ['required', 'exists:civil_statuses,id'],
+            'date_of_birth' => ['required', 'date', 'before:today'],
+            'place_of_birth' => ['required', 'string', 'max:255'],
+            'nationality_id' => ['required', 'exists:nationalities,id'],
+            'religion' => ['nullable', 'string', 'max:100'],
+            'contact_number' => ['required', 'string', 'max:30'],
+            'email' => ['nullable', 'email', 'max:255'],
+            'picture' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+
+            // Emergency Contact
+            'emergency_contact.name' => ['nullable', 'string', 'max:150'],
+            'emergency_contact.contact_number' => ['nullable', 'string', 'max:30'],
+            'emergency_contact.address' => ['nullable', 'string'],
+            'emergency_contact.relationship' => ['nullable', 'string', 'max:100'],
+
+            // Current Address
+            'current_address.address_line' => ['required', 'string', 'max:255'],
+            'current_address.barangay' => ['required', 'string', 'max:100'],
+            'current_address.city_municipality' => ['required', 'string', 'max:100'],
+            'current_address.province' => ['required', 'string', 'max:100'],
+            'current_address.postal_code' => ['nullable', 'string', 'max:10'],
+
+            // Permanent Address
+            'permanent_address.address_line' => ['required', 'string', 'max:255'],
+            'permanent_address.barangay' => ['required', 'string', 'max:100'],
+            'permanent_address.city_municipality' => ['required', 'string', 'max:100'],
+            'permanent_address.province' => ['required', 'string', 'max:100'],
+            'permanent_address.postal_code' => ['nullable', 'string', 'max:10'],
+        ]);
+
+        if ($request->hasFile('picture')) {
+            $validated['picture'] = $request->file('picture')
+                ->store('employees', 'public');
+        }
+        // Extract address information from the validated data.
+        $currentAddress = $validated['current_address'];
+        $permanentAddress = $validated['permanent_address'];
+        $emergencyContact = $validated['emergency_contact'] ?? [];
+
+        unset(
+            $validated['current_address'],
+            $validated['permanent_address'],
+            $validated['emergency_contact']
+        );
+        // Use a database transaction to ensure data integrity when creating the employee and their related records.
+        DB::transaction(function () use (
+            $validated,
+            $currentAddress,
+            $permanentAddress,
+            $emergencyContact
+        ) {
+            // Create employee
+            $employee = Employee::create($validated);
+
+            // Save current address
+            $employee->addresses()->create([
+                ...$currentAddress,
+                'address_type' => 'current',
+            ]);
+
+            // Save permanent address
+            $employee->addresses()->create([
+                ...$permanentAddress,
+                'address_type' => 'permanent',
+            ]);
+
+            // Save emergency contact only if at least one field has a value
+            if (collect($emergencyContact)->contains(
+                fn($value) => filled($value)
+            )) {
+                $employee->emergencyContacts()->create($emergencyContact);
+            }
+        });
+
+        return redirect()
+            ->route('employees.index')
+            ->with('success', 'Employee successfully added.');
+    }
+
+    // Update the specified employee and their address information.
+    public function update(Request $request, Employee $employee): RedirectResponse
+    {
+        $validated = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
             'middle_name' => ['nullable', 'string', 'max:100'],
             'last_name' => ['required', 'string', 'max:100'],
@@ -140,36 +226,72 @@ class EmployeeController extends Controller
             'permanent_address.postal_code' => ['nullable', 'string', 'max:10'],
         ]);
 
-        if ($request->hasFile('picture')) {
-            $validated['picture'] = $request->file('picture')
-                ->store('employees', 'public');
-        }
-
-        // Separate address data from employee data.
         $currentAddress = $validated['current_address'];
         $permanentAddress = $validated['permanent_address'];
 
         unset($validated['current_address'], $validated['permanent_address']);
 
-        // Save employee and addresses together.
-        DB::transaction(function () use ($validated, $currentAddress, $permanentAddress) {
+        DB::transaction(function () use (
+            $request,
+            $employee,
+            $validated,
+            $currentAddress,
+            $permanentAddress
+        ) {
+            // Replace the profile picture only when a new one is uploaded.
+            if ($request->hasFile('picture')) {
+                $oldPicture = $employee->picture;
 
-            $employee = Employee::create($validated);
+                $validated['picture'] = $request->file('picture')
+                    ->store('employees', 'public');
 
-            $employee->addresses()->create([
-                ...$currentAddress,
-                'address_type' => 'current',
-            ]);
+                if ($oldPicture) {
+                    Storage::disk('public')->delete($oldPicture);
+                }
+            } else {
+                unset($validated['picture']);
+            }
 
-            $employee->addresses()->create([
-                ...$permanentAddress,
-                'address_type' => 'permanent',
-            ]);
+            // Update personal information.
+            $employee->update($validated);
+
+            // Update or create current address.
+            $employee->addresses()->updateOrCreate(
+                ['address_type' => 'current'],
+                $currentAddress
+            );
+
+            // Update or create permanent address.
+            $employee->addresses()->updateOrCreate(
+                ['address_type' => 'permanent'],
+                $permanentAddress
+            );
         });
 
         return redirect()
-            ->route('employees.index')
-            ->with('success', 'Employee successfully added.');
+            ->back()
+            ->with('success', 'Employee information successfully updated.');
+    }
+
+    // Search for an employee by Employee ID and redirect to their details page.
+    public function search(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'employee_id' => ['required', 'string', 'max:50'],
+        ]);
+
+        $employee = Employee::where(
+            'employee_id',
+            trim($validated['employee_id'])
+        )->first();
+
+        if (!$employee) {
+            return back()->withErrors([
+                'employee_id' => 'No employee found with that Employee ID.',
+            ])->withInput();
+        }
+
+        return redirect()->route('employees.show', $employee);
     }
 
     // Display the specified employee details.
@@ -191,6 +313,17 @@ class EmployeeController extends Controller
 
         return Inertia::render('employees/Show', [
             'employee' => $employee,
+
+            'personalOptions' => [
+                'genders' => \App\Models\Gender::orderBy('name')
+                    ->get(['id', 'name']),
+
+                'civilStatuses' => \App\Models\CivilStatus::orderBy('name')
+                    ->get(['id', 'name']),
+
+                'nationalities' => \App\Models\Nationality::orderBy('name')
+                    ->get(['id', 'name']),
+            ],
 
             'employmentOptions' => [
                 'employeeStatuses' => \App\Models\EmployeeStatus::where('status', 'active')
@@ -221,6 +354,7 @@ class EmployeeController extends Controller
                     ->orderBy('name')
                     ->get(['id', 'name', 'start_time', 'end_time']),
             ],
+
         ]);
     }
 

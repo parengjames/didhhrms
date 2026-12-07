@@ -32,9 +32,18 @@ export default function CreateEmployee({
         date_of_birth: "",
         place_of_birth: "",
         nationality_id: "",
+        religion: "",
         contact_number: "",
         email: "",
         picture: null as File | null,
+
+        // Emergency Contact
+        emergency_contact: {
+            name: "",
+            contact_number: "",
+            address: "",
+            relationship: "",
+        },
 
         // Current Address
         current_address: {
@@ -54,6 +63,27 @@ export default function CreateEmployee({
             postal_code: "",
         },
     });
+
+    // Automatically calculate employee age from Date of Birth
+    const calculateAge = (dateOfBirth: string): number | "" => {
+        if (!dateOfBirth) return "";
+
+        const today = new Date();
+        const birthDate = new Date(`${dateOfBirth}T00:00:00`);
+
+        let age = today.getFullYear() - birthDate.getFullYear();
+
+        const birthdayNotReached =
+            today.getMonth() < birthDate.getMonth() ||
+            (today.getMonth() === birthDate.getMonth() &&
+                today.getDate() < birthDate.getDate());
+
+        if (birthdayNotReached) {
+            age--;
+        }
+
+        return age >= 0 ? age : "";
+    };
     // State to track if the permanent address is the same as the current address
     const [sameAsCurrentAddress, setSameAsCurrentAddress] = useState(false);
 
@@ -65,7 +95,7 @@ export default function CreateEmployee({
     // Function to update the current address and, if applicable, the permanent address
     const updateCurrentAddress = (
         field: keyof typeof form.data.current_address,
-        value: string,
+        value: string
     ) => {
         const updatedAddress = {
             ...form.data.current_address,
@@ -332,13 +362,13 @@ export default function CreateEmployee({
                                     onChange={(e) =>
                                         form.setData(
                                             "employee_id",
-                                            e.target.value,
+                                            e.target.value
                                         )
                                     }
                                     placeholder="e.g. 26-00000"
                                     className={inputClass(
                                         form.data.employee_id,
-                                        true,
+                                        true
                                     )}
                                 />
                                 <FieldError
@@ -359,13 +389,13 @@ export default function CreateEmployee({
                                     onChange={(e) =>
                                         form.setData(
                                             "last_name",
-                                            e.target.value,
+                                            e.target.value
                                         )
                                     }
                                     placeholder="Enter last name"
                                     className={inputClass(
                                         form.data.last_name,
-                                        true,
+                                        true
                                     )}
                                 />
                                 <FieldError
@@ -386,13 +416,13 @@ export default function CreateEmployee({
                                     onChange={(e) =>
                                         form.setData(
                                             "first_name",
-                                            e.target.value,
+                                            e.target.value
                                         )
                                     }
                                     placeholder="Enter first name"
                                     className={inputClass(
                                         form.data.first_name,
-                                        true,
+                                        true
                                     )}
                                 />
                                 <FieldError
@@ -412,12 +442,12 @@ export default function CreateEmployee({
                                     onChange={(e) =>
                                         form.setData(
                                             "middle_name",
-                                            e.target.value,
+                                            e.target.value
                                         )
                                     }
                                     placeholder="Enter middle name"
                                     className={inputClass(
-                                        form.data.middle_name,
+                                        form.data.middle_name
                                     )}
                                 />
                                 <FieldError
@@ -434,12 +464,12 @@ export default function CreateEmployee({
                                     onChange={(e) =>
                                         form.setData(
                                             "gender_id",
-                                            e.target.value,
+                                            e.target.value
                                         )
                                     }
                                     className={inputClass(
                                         form.data.gender_id,
-                                        true,
+                                        true
                                     )}
                                 >
                                     <option value="">Select gender</option>
@@ -468,12 +498,12 @@ export default function CreateEmployee({
                                     onChange={(e) =>
                                         form.setData(
                                             "civil_status_id",
-                                            e.target.value,
+                                            e.target.value
                                         )
                                     }
                                     className={inputClass(
                                         form.data.civil_status_id,
-                                        true,
+                                        true
                                     )}
                                 >
                                     <option value="">
@@ -505,18 +535,35 @@ export default function CreateEmployee({
                                     onChange={(e) =>
                                         form.setData(
                                             "date_of_birth",
-                                            e.target.value,
+                                            e.target.value
                                         )
                                     }
                                     className={inputClass(
                                         form.data.date_of_birth,
-                                        true,
+                                        true
                                     )}
                                 />
                                 <FieldError
                                     message={form.errors.date_of_birth}
                                     show={showErrors}
                                 />
+                            </div>
+
+                            {/* Age - Automatically Calculated */}
+                            <div>
+                                <label className={labelClass}>Age</label>
+                                <input
+                                    type="number"
+                                    value={calculateAge(
+                                        form.data.date_of_birth
+                                    )}
+                                    disabled
+                                    placeholder="Auto-calculated"
+                                    className="w-full cursor-not-allowed rounded-lg border border-gray-300 bg-gray-100 px-3 py-2.5 text-sm text-gray-600 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                                />
+                                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                    Automatically calculated from Date of Birth.
+                                </p>
                             </div>
 
                             {/* Place of Birth */}
@@ -530,13 +577,13 @@ export default function CreateEmployee({
                                     onChange={(e) =>
                                         form.setData(
                                             "place_of_birth",
-                                            e.target.value,
+                                            e.target.value
                                         )
                                     }
                                     placeholder="Enter place of birth"
                                     className={inputClass(
                                         form.data.place_of_birth,
-                                        true,
+                                        true
                                     )}
                                 />
                                 <FieldError
@@ -555,12 +602,12 @@ export default function CreateEmployee({
                                     onChange={(e) =>
                                         form.setData(
                                             "nationality_id",
-                                            e.target.value,
+                                            e.target.value
                                         )
                                     }
                                     className={inputClass(
                                         form.data.nationality_id,
-                                        true,
+                                        true
                                     )}
                                 >
                                     <option value="">Select nationality</option>
@@ -579,6 +626,20 @@ export default function CreateEmployee({
                                 />
                             </div>
 
+                            {/* Religion */}
+                            <div>
+                                <label className={labelClass}>Religion</label>
+                                <input
+                                    type="text"
+                                    value={form.data.religion}
+                                    onChange={(e) =>
+                                        form.setData("religion", e.target.value)
+                                    }
+                                    placeholder="Enter religion"
+                                    className={inputClass(form.data.religion)}
+                                />
+                            </div>
+
                             {/* Contact Number */}
                             <div>
                                 <label className={labelClass}>
@@ -590,13 +651,13 @@ export default function CreateEmployee({
                                     onChange={(e) =>
                                         form.setData(
                                             "contact_number",
-                                            e.target.value,
+                                            e.target.value
                                         )
                                     }
                                     placeholder="e.g. 09XXXXXXXXX"
                                     className={inputClass(
                                         form.data.contact_number,
-                                        true,
+                                        true
                                     )}
                                 />
                                 <FieldError
@@ -636,7 +697,7 @@ export default function CreateEmployee({
                                     onChange={(e) =>
                                         form.setData(
                                             "picture",
-                                            e.target.files?.[0] ?? null,
+                                            e.target.files?.[0] ?? null
                                         )
                                     }
                                     className={`${inputClass} file:mr-3 file:rounded-md file:border-0 file:bg-green-100 file:px-3 file:py-1 file:text-sm file:font-medium file:text-green-800 dark:file:bg-green-900/40 dark:file:text-green-300`}
@@ -647,6 +708,109 @@ export default function CreateEmployee({
                                 <FieldError
                                     message={form.errors.picture}
                                     show={showErrors}
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Emergency Contact Information */}
+                    <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-[#171b18]">
+                        <div className="border-b border-gray-200 px-6 py-4 dark:border-gray-700">
+                            <h2 className="font-semibold text-gray-800 dark:text-gray-100">
+                                2. Emergency Contact Information
+                            </h2>
+                            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                Provide a person to contact in case of an
+                                emergency. All fields are optional.
+                            </p>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-5 p-6 md:grid-cols-2 lg:grid-cols-3">
+                            {/* Contact Person Name */}
+                            <div>
+                                <label className={labelClass}>
+                                    Contact Person Name
+                                </label>
+                                <input
+                                    type="text"
+                                    value={form.data.emergency_contact.name}
+                                    onChange={(e) =>
+                                        form.setData("emergency_contact", {
+                                            ...form.data.emergency_contact,
+                                            name: e.target.value,
+                                        })
+                                    }
+                                    placeholder="Enter full name"
+                                    className={inputClass(
+                                        form.data.emergency_contact.name
+                                    )}
+                                />
+                            </div>
+
+                            {/* Contact Number */}
+                            <div>
+                                <label className={labelClass}>
+                                    Contact Number
+                                </label>
+                                <input
+                                    type="tel"
+                                    value={
+                                        form.data.emergency_contact
+                                            .contact_number
+                                    }
+                                    onChange={(e) =>
+                                        form.setData("emergency_contact", {
+                                            ...form.data.emergency_contact,
+                                            contact_number: e.target.value,
+                                        })
+                                    }
+                                    placeholder="e.g. 09XXXXXXXXX"
+                                    className={inputClass(
+                                        form.data.emergency_contact
+                                            .contact_number
+                                    )}
+                                />
+                            </div>
+
+                            {/* Relationship */}
+                            <div>
+                                <label className={labelClass}>
+                                    Relationship
+                                </label>
+                                <input
+                                    type="text"
+                                    value={
+                                        form.data.emergency_contact.relationship
+                                    }
+                                    onChange={(e) =>
+                                        form.setData("emergency_contact", {
+                                            ...form.data.emergency_contact,
+                                            relationship: e.target.value,
+                                        })
+                                    }
+                                    placeholder="e.g. Spouse, Parent, Sibling"
+                                    className={inputClass(
+                                        form.data.emergency_contact.relationship
+                                    )}
+                                />
+                            </div>
+
+                            {/* Address */}
+                            <div className="md:col-span-2 lg:col-span-3">
+                                <label className={labelClass}>Address</label>
+                                <textarea
+                                    value={form.data.emergency_contact.address}
+                                    onChange={(e) =>
+                                        form.setData("emergency_contact", {
+                                            ...form.data.emergency_contact,
+                                            address: e.target.value,
+                                        })
+                                    }
+                                    placeholder="Enter emergency contact address"
+                                    rows={3}
+                                    className={inputClass(
+                                        form.data.emergency_contact.address
+                                    )}
                                 />
                             </div>
                         </div>
@@ -691,14 +855,14 @@ export default function CreateEmployee({
                                         onChange={(e) =>
                                             updateCurrentAddress(
                                                 "address_line",
-                                                e.target.value,
+                                                e.target.value
                                             )
                                         }
                                         placeholder="House No., Street, Subdivision"
                                         className={inputClass(
                                             form.data.current_address
                                                 .address_line,
-                                            true,
+                                            true
                                         )}
                                     />
                                     <FieldError
@@ -724,13 +888,13 @@ export default function CreateEmployee({
                                         onChange={(e) =>
                                             updateCurrentAddress(
                                                 "barangay",
-                                                e.target.value,
+                                                e.target.value
                                             )
                                         }
                                         placeholder="Enter barangay"
                                         className={inputClass(
                                             form.data.current_address.barangay,
-                                            true,
+                                            true
                                         )}
                                     />
                                     <FieldError
@@ -757,14 +921,14 @@ export default function CreateEmployee({
                                         onChange={(e) =>
                                             updateCurrentAddress(
                                                 "city_municipality",
-                                                e.target.value,
+                                                e.target.value
                                             )
                                         }
                                         placeholder="Enter city or municipality"
                                         className={inputClass(
                                             form.data.current_address
                                                 .city_municipality,
-                                            true,
+                                            true
                                         )}
                                     />
                                     <FieldError
@@ -790,13 +954,13 @@ export default function CreateEmployee({
                                         onChange={(e) =>
                                             updateCurrentAddress(
                                                 "province",
-                                                e.target.value,
+                                                e.target.value
                                             )
                                         }
                                         placeholder="Enter province"
                                         className={inputClass(
                                             form.data.current_address.province,
-                                            true,
+                                            true
                                         )}
                                     />
                                     <FieldError
@@ -823,13 +987,13 @@ export default function CreateEmployee({
                                         onChange={(e) =>
                                             updateCurrentAddress(
                                                 "postal_code",
-                                                e.target.value,
+                                                e.target.value
                                             )
                                         }
                                         placeholder="Enter postal code"
                                         className={inputClass(
                                             form.data.current_address
-                                                .postal_code,
+                                                .postal_code
                                         )}
                                     />
                                     <FieldError
@@ -878,7 +1042,7 @@ export default function CreateEmployee({
                                                     {
                                                         ...form.data
                                                             .current_address,
-                                                    },
+                                                    }
                                                 );
                                             } else {
                                                 form.setData(
@@ -889,7 +1053,7 @@ export default function CreateEmployee({
                                                         city_municipality: "",
                                                         province: "",
                                                         postal_code: "",
-                                                    },
+                                                    }
                                                 );
                                             }
                                         }}
@@ -931,7 +1095,7 @@ export default function CreateEmployee({
                                         className={inputClass(
                                             form.data.permanent_address
                                                 .address_line,
-                                            true,
+                                            true
                                         )}
                                     />
                                     <FieldError
@@ -964,7 +1128,7 @@ export default function CreateEmployee({
                                         className={inputClass(
                                             form.data.permanent_address
                                                 .barangay,
-                                            true,
+                                            true
                                         )}
                                     />
                                     <FieldError
@@ -999,7 +1163,7 @@ export default function CreateEmployee({
                                         className={inputClass(
                                             form.data.permanent_address
                                                 .city_municipality,
-                                            true,
+                                            true
                                         )}
                                     />
                                     <FieldError
@@ -1032,7 +1196,7 @@ export default function CreateEmployee({
                                         className={inputClass(
                                             form.data.permanent_address
                                                 .province,
-                                            true,
+                                            true
                                         )}
                                     />
                                     <FieldError
@@ -1065,7 +1229,7 @@ export default function CreateEmployee({
                                         placeholder="Enter postal code"
                                         className={inputClass(
                                             form.data.permanent_address
-                                                .postal_code,
+                                                .postal_code
                                         )}
                                     />
                                     <FieldError

@@ -32,6 +32,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('/employees', [EmployeeController::class, 'store'])
         ->name('employees.store');
+        
+    Route::put('/employees/{employee}', [EmployeeController::class, 'update'])
+        ->name('employees.update');
+
+    Route::get('/employees/search', [EmployeeController::class, 'search'])
+        ->name('employees.search');
 
     Route::get('/employment-records', [EmploymentRecordController::class, 'index'])
         ->name('employment-records.index');
