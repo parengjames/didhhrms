@@ -100,6 +100,11 @@ const mainNavItems: NavItem[] = [
                 href: '/configurations/tax-statuses',
                 icon: ClipboardCheck,
             },
+                        {
+                title: 'Salary Types',
+                href: '/configurations/salary-types',
+                icon: ClipboardCheck,
+            },
         ],
     },
 ];

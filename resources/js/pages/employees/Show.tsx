@@ -1,5 +1,7 @@
 import { Head, Link, useForm } from "@inertiajs/react";
 import { useState } from "react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 interface EmployeeAddress {
     id: number;
@@ -65,6 +67,40 @@ interface PersonalOptions {
     nationalities: PersonalOption[];
 }
 
+// Define the available Salary Type and Tax Status dropdown options.
+interface CompensationOption {
+    id: number;
+    name: string;
+}
+
+interface CompensationOptions {
+    salaryTypes: CompensationOption[];
+    taxStatuses: CompensationOption[];
+}
+
+// Define the employee's compensation record.
+interface EmployeeCompensation {
+    id: number;
+    salary_type_id: number | null;
+    basic_salary: string | number;
+    tax_status_id: number | null;
+    rice_allowance: string | number | null;
+    transpo_allowance: string | number | null;
+    meal_allowance: string | number | null;
+    de_minimis_allowance: string | number | null;
+    salary_type: CompensationOption | null;
+    tax_status: CompensationOption | null;
+}
+
+// Define the employee's bank account record.
+interface EmployeeBankAccount {
+    id: number;
+    bank_name: string | null;
+    bank_account_number: string | null;
+    bank_account_status: string | null;
+    is_primary: boolean;
+}
+
 interface EmploymentAssignment {
     id: number;
     position_id: number | null;
@@ -83,6 +119,7 @@ interface EmploymentAssignment {
     shift_schedule: ShiftScheduleOption | null;
 }
 
+// Define employment details and their associated compensation records.
 interface EmployeeEmployment {
     id: number;
     date_hired: string | null;
@@ -91,6 +128,7 @@ interface EmployeeEmployment {
     employment_status_id: number | null;
     employment_status: EmploymentStatusOption | null;
     assignments: EmploymentAssignment[];
+    compensations: EmployeeCompensation[];
 }
 
 interface Employee {
@@ -99,6 +137,7 @@ interface Employee {
     gender_id: number;
     civil_status_id: number;
     nationality_id: number;
+    religion: string | null;
     first_name: string;
     middle_name: string | null;
     last_name: string;
@@ -112,21 +151,43 @@ interface Employee {
     civil_status: { id: number; name: string } | null;
     nationality: { id: number; name: string } | null;
     addresses: EmployeeAddress[];
+    emergency_contacts: EmployeeEmergencyContact[];
     employee_status_id: number | null;
     employee_status: EmploymentStatusOption | null;
     employments: EmployeeEmployment[];
+
+    government_ids: {
+        id: number;
+        sss_number: string | null;
+        philhealth_number: string | null;
+        pagibig_number: string | null;
+        tin: string | null;
+    } | null;
+
+    // Store the employee's bank account records.
+    bank_accounts: EmployeeBankAccount[];
+}
+
+interface EmployeeEmergencyContact {
+    id: number;
+    name: string | null;
+    contact_number: string | null;
+    address: string | null;
+    relationship: string | null;
 }
 
 interface Props {
     employee: Employee;
     employmentOptions: EmploymentOptions;
     personalOptions: PersonalOptions;
+    compensationOptions: CompensationOptions;
 }
 
 export default function Show({
     employee,
     employmentOptions,
     personalOptions,
+    compensationOptions,
 }: Props) {
     const fullName = [
         employee.first_name,
@@ -137,12 +198,33 @@ export default function Show({
         .join(" ");
 
     const currentAddress = employee.addresses.find(
-        (address) => address.address_type === "current"
+        (address) => address.address_type === "current",
     );
 
     const permanentAddress = employee.addresses.find(
-        (address) => address.address_type === "permanent"
+        (address) => address.address_type === "permanent",
     );
+
+    // calculate the date
+    const calculateAge = (dateOfBirth: string): number | "—" => {
+        if (!dateOfBirth) return "—";
+
+        const today = new Date();
+        const birthDate = new Date(`${dateOfBirth.slice(0, 10)}T00:00:00`);
+
+        let age = today.getFullYear() - birthDate.getFullYear();
+
+        const birthdayNotReached =
+            today.getMonth() < birthDate.getMonth() ||
+            (today.getMonth() === birthDate.getMonth() &&
+                today.getDate() < birthDate.getDate());
+
+        if (birthdayNotReached) {
+            age--;
+        }
+
+        return age >= 0 ? age : "—";
+    };
 
     // Personal Information Update Form
     const personalForm = useForm({
@@ -153,11 +235,20 @@ export default function Show({
         gender_id: employee.gender_id?.toString() ?? "",
         civil_status_id: employee.civil_status_id?.toString() ?? "",
         nationality_id: employee.nationality_id?.toString() ?? "",
+        religion: employee.religion ?? "",
 
         date_of_birth: employee.date_of_birth?.slice(0, 10) ?? "",
         place_of_birth: employee.place_of_birth ?? "",
         contact_number: employee.contact_number ?? "",
         email: employee.email ?? "",
+
+        emergency_contact: {
+            name: employee.emergency_contacts?.[0]?.name ?? "",
+            contact_number:
+                employee.emergency_contacts?.[0]?.contact_number ?? "",
+            relationship: employee.emergency_contacts?.[0]?.relationship ?? "",
+            address: employee.emergency_contacts?.[0]?.address ?? "",
+        },
 
         picture: null as File | null,
 
@@ -185,6 +276,7 @@ export default function Show({
         gender_id: "Gender",
         civil_status_id: "Civil Status",
         nationality_id: "Nationality",
+        religion: "Religion",
         date_of_birth: "Date of Birth",
         place_of_birth: "Place of Birth",
         contact_number: "Contact Number",
@@ -206,6 +298,7 @@ export default function Show({
             gender_id: employee.gender_id?.toString() ?? "",
             civil_status_id: employee.civil_status_id?.toString() ?? "",
             nationality_id: employee.nationality_id?.toString() ?? "",
+            religion: employee.religion ?? "",
             date_of_birth: employee.date_of_birth?.slice(0, 10) ?? "",
             place_of_birth: employee.place_of_birth ?? "",
             contact_number: employee.contact_number ?? "",
@@ -215,13 +308,44 @@ export default function Show({
         Object.entries(personalFieldLabels).forEach(([field, label]) => {
             const previous = originalValues[field] ?? "";
             const updated = String(
-                personalForm.data[field as keyof typeof personalForm.data] ?? ""
+                personalForm.data[field as keyof typeof personalForm.data] ??
+                    "",
             );
 
             if (previous !== updated) {
                 changes.push({
                     field,
                     label,
+                    previous: previous || "Not provided",
+                    updated: updated || "Not provided",
+                });
+            }
+        });
+
+        const emergencyContact = employee.emergency_contacts?.[0];
+
+        const emergencyContactFields = [
+            { key: "name", label: "Contact Person" },
+            { key: "contact_number", label: "Contact Number" },
+            { key: "relationship", label: "Relationship" },
+            { key: "address", label: "Address" },
+        ];
+
+        emergencyContactFields.forEach(({ key, label }) => {
+            const previous = String(
+                emergencyContact?.[key as keyof EmployeeEmergencyContact] ?? "",
+            );
+
+            const updated = String(
+                personalForm.data.emergency_contact[
+                    key as keyof typeof personalForm.data.emergency_contact
+                ] ?? "",
+            );
+
+            if (previous !== updated) {
+                changes.push({
+                    field: `emergency_contact.${key}`,
+                    label: `Emergency Contact - ${label}`,
                     previous: previous || "Not provided",
                     updated: updated || "Not provided",
                 });
@@ -239,12 +363,12 @@ export default function Show({
 
         addressFields.forEach(({ key, label }) => {
             const previous = String(
-                currentAddress?.[key as keyof typeof currentAddress] ?? ""
+                currentAddress?.[key as keyof typeof currentAddress] ?? "",
             );
             const updated = String(
                 personalForm.data.current_address[
                     key as keyof typeof personalForm.data.current_address
-                ] ?? ""
+                ] ?? "",
             );
 
             if (previous !== updated) {
@@ -260,12 +384,12 @@ export default function Show({
         // Permanent Address comparisons
         addressFields.forEach(({ key, label }) => {
             const previous = String(
-                permanentAddress?.[key as keyof typeof permanentAddress] ?? ""
+                permanentAddress?.[key as keyof typeof permanentAddress] ?? "",
             );
             const updated = String(
                 personalForm.data.permanent_address[
                     key as keyof typeof personalForm.data.permanent_address
-                ] ?? ""
+                ] ?? "",
             );
 
             if (previous !== updated) {
@@ -280,6 +404,39 @@ export default function Show({
 
         return changes;
     };
+    //Update government informationsss
+    const getChangedGovernmentFields = () => {
+        const fields = [
+            {
+                label: "SSS Number",
+                previous: employee.government_ids?.sss_number ?? "",
+                updated: governmentForm.data.sss_number,
+            },
+            {
+                label: "PhilHealth Number",
+                previous: employee.government_ids?.philhealth_number ?? "",
+                updated: governmentForm.data.philhealth_number,
+            },
+            {
+                label: "Pag-IBIG Number",
+                previous: employee.government_ids?.pagibig_number ?? "",
+                updated: governmentForm.data.pagibig_number,
+            },
+            {
+                label: "TIN",
+                previous: employee.government_ids?.tin ?? "",
+                updated: governmentForm.data.tin,
+            },
+        ];
+
+        return fields
+            .filter((field) => field.previous.trim() !== field.updated.trim())
+            .map((field) => ({
+                ...field,
+                previous: field.previous || "Not provided",
+                updated: field.updated || "Not provided",
+            }));
+    };
 
     const [sameAsCurrentAddress, setSameAsCurrentAddress] = useState(
         currentAddress
@@ -289,7 +446,7 @@ export default function Show({
                       permanentAddress?.city_municipality &&
                   currentAddress.province === permanentAddress?.province &&
                   currentAddress.postal_code === permanentAddress?.postal_code
-            : false
+            : false,
     );
 
     const formatAddress = (address?: EmployeeAddress) => {
@@ -317,6 +474,22 @@ export default function Show({
             year: "numeric",
         });
     };
+    //format time in and time out
+    const formatTime = (time: string | null | undefined) => {
+        if (!time) return "—";
+
+        const [hours, minutes] = time.split(":");
+        const date = new Date();
+
+        date.setHours(Number(hours), Number(minutes), 0);
+
+        return date.toLocaleTimeString("en-US", {
+            hour: "numeric",
+            minute: "2-digit",
+            hour12: true,
+        });
+    };
+
     // State to manage the active tab in the employment records section
     const [activeTab, setActiveTab] = useState<
         "employment" | "compensation" | "government"
@@ -328,12 +501,30 @@ export default function Show({
     // State to manage the visibility of the personal confirmation modal
     const [showPersonalConfirmation, setShowPersonalConfirmation] =
         useState(false);
+    // show update preview confirmation
+    const [showEmploymentConfirmation, setShowEmploymentConfirmation] =
+        useState(false);
+    // Government add/update modal and preview confirmation modal
+    const [showGovernmentModal, setShowGovernmentModal] = useState(false);
+    const [showGovernmentConfirmation, setShowGovernmentConfirmation] =
+        useState(false);
+
+    // Control the Compensation and Bank Details modals.
+    const [showCompensationModal, setShowCompensationModal] = useState(false);
+    const [showCompensationConfirmation, setShowCompensationConfirmation] =
+        useState(false);
     // State to manage the visibility of the compensation modal
     const latestEmployment = employee.employments?.[0] ?? null;
+
+    // Get the latest compensation record and the employee's primary bank account.
+    const latestCompensation = latestEmployment?.compensations?.[0] ?? null;
+
+    const primaryBankAccount =
+        employee.bank_accounts?.find((account) => account.is_primary) ?? null;
     // Find the current assignment (the one with effective_to as null) from the latest employment
     const currentAssignment =
         latestEmployment?.assignments?.find(
-            (assignment) => assignment.effective_to === null
+            (assignment) => assignment.effective_to === null,
         ) ?? null;
 
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -356,6 +547,31 @@ export default function Show({
         shift_schedule_id:
             currentAssignment?.shift_schedule_id?.toString() ?? "",
     });
+    // Loads the employee's existing government ID values.
+    const governmentForm = useForm({
+        sss_number: employee.government_ids?.sss_number ?? "",
+        philhealth_number: employee.government_ids?.philhealth_number ?? "",
+        pagibig_number: employee.government_ids?.pagibig_number ?? "",
+        tin: employee.government_ids?.tin ?? "",
+    });
+
+    // Load existing compensation and primary bank account values into the form.
+    const compensationForm = useForm({
+        salary_type_id: latestCompensation?.salary_type_id?.toString() ?? "",
+        basic_salary: latestCompensation?.basic_salary?.toString() ?? "",
+        tax_status_id: latestCompensation?.tax_status_id?.toString() ?? "",
+        rice_allowance: latestCompensation?.rice_allowance?.toString() ?? "",
+        transpo_allowance:
+            latestCompensation?.transpo_allowance?.toString() ?? "",
+        meal_allowance: latestCompensation?.meal_allowance?.toString() ?? "",
+        de_minimis_allowance:
+            latestCompensation?.de_minimis_allowance?.toString() ?? "",
+        bank_name: primaryBankAccount?.bank_name ?? "",
+        bank_account_number: primaryBankAccount?.bank_account_number ?? "",
+        bank_account_status:
+            primaryBankAccount?.bank_account_status ?? "active",
+    });
+
     // Form state for searching employees by employee ID
     const searchForm = useForm({
         employee_id: "",
@@ -392,25 +608,241 @@ export default function Show({
             },
         });
     };
-    // Function to handle the submission of employment details
-    const submitEmploymentDetails = (e: React.FormEvent) => {
+
+    // Save new Government Benefits immediately and preview existing-record updates.
+    const submitGovernmentBenefits = (e: React.FormEvent) => {
         e.preventDefault();
 
+        // Existing record: require confirmation before updating.
+        if (employee.government_ids) {
+            setShowGovernmentConfirmation(true);
+            return;
+        }
+
+        // New record: save immediately without confirmation.
+        governmentForm.put(`/employees/${employee.id}/government-benefits`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setShowGovernmentModal(false);
+            },
+        });
+    };
+
+    // Save new records immediately and require confirmation when records already exist.
+    const submitCompensation = (e: React.FormEvent) => {
+        e.preventDefault();
+
+        const hasExistingRecord = Boolean(
+            latestCompensation || primaryBankAccount,
+        );
+
+        if (hasExistingRecord) {
+            setShowCompensationConfirmation(true);
+            return;
+        }
+
+        saveCompensation();
+    };
+
+    // Submit compensation and bank details to the backend.
+    const saveCompensation = () => {
+        compensationForm.put(`/employees/${employee.id}/compensation`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setShowCompensationModal(false);
+                setShowCompensationConfirmation(false);
+            },
+        });
+    };
+
+    // Confirm and save changes to existing compensation and bank details.
+    const confirmCompensationUpdate = () => {
+        saveCompensation();
+    };
+
+    // Save the confirmed Government Benefits updates.
+    const confirmGovernmentBenefitsUpdate = () => {
+        governmentForm.put(`/employees/${employee.id}/government-benefits`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setShowGovernmentConfirmation(false);
+                setShowGovernmentModal(false);
+            },
+        });
+    };
+
+    // Open the confirmation preview before saving.
+    const submitEmploymentDetails = (e: React.FormEvent) => {
+        e.preventDefault();
+        setShowEmploymentConfirmation(true);
+    };
+
+    // Save employment details after confirmation.
+    const confirmEmploymentDetailsUpdate = () => {
         post(`/employees/${employee.id}/employment-details`, {
             preserveScroll: true,
             onSuccess: () => {
+                setShowEmploymentConfirmation(false);
                 setShowEmploymentModal(false);
             },
         });
     };
     // Find the selected employment status, position, department, division, job level, and shift schedule based on the current form data
     const selectedShiftSchedule = employmentOptions.shiftSchedules.find(
-        (schedule) => schedule.id.toString() === data.shift_schedule_id
+        (schedule) => schedule.id.toString() === data.shift_schedule_id,
     );
     // Filter the available divisions based on the selected department
     const availableDivisions = employmentOptions.divisions.filter(
-        (division) => division.department_id.toString() === data.department_id
+        (division) => division.department_id.toString() === data.department_id,
     );
+    //This compares the saved employment information against the values currently entered in the form.
+    const getChangedEmploymentFields = () => {
+        const changes: {
+            label: string;
+            previous: string;
+            updated: string;
+        }[] = [];
+
+        const getOptionName = (
+            options: {
+                id: number;
+                name?: string;
+                position_name?: string;
+                department_name?: string;
+                division_name?: string;
+            }[],
+            id: string,
+            property:
+                | "name"
+                | "position_name"
+                | "department_name"
+                | "division_name",
+        ) => {
+            return (
+                options.find((option) => option.id.toString() === id)?.[
+                    property
+                ] ?? ""
+            );
+        };
+
+        const fields = [
+            {
+                label: "Employee Status",
+                previous: employee.employee_status?.name ?? "",
+                updated: getOptionName(
+                    employmentOptions.employeeStatuses,
+                    data.employee_status_id,
+                    "name",
+                ),
+            },
+            {
+                label: "Employment Status",
+                previous: latestEmployment?.employment_status?.name ?? "",
+                updated: getOptionName(
+                    employmentOptions.employmentStatuses,
+                    data.employment_status_id,
+                    "name",
+                ),
+            },
+            {
+                label: "Date Hired",
+                previous: latestEmployment?.date_hired ?? "",
+                updated: data.date_hired,
+                date: true,
+            },
+            {
+                label: "Date Regularization",
+                previous: latestEmployment?.date_regularization ?? "",
+                updated: data.date_regularization,
+                date: true,
+            },
+            {
+                label: "Separation Date",
+                previous: latestEmployment?.separation_date ?? "",
+                updated: data.separation_date,
+                date: true,
+            },
+            {
+                label: "Position",
+                previous: currentAssignment?.position?.position_name ?? "",
+                updated: getOptionName(
+                    employmentOptions.positions,
+                    data.position_id,
+                    "position_name",
+                ),
+            },
+            {
+                label: "Department",
+                previous: currentAssignment?.department?.department_name ?? "",
+                updated: getOptionName(
+                    employmentOptions.departments,
+                    data.department_id,
+                    "department_name",
+                ),
+            },
+            {
+                label: "Division",
+                previous: currentAssignment?.division?.division_name ?? "",
+                updated: getOptionName(
+                    employmentOptions.divisions,
+                    data.division_id,
+                    "division_name",
+                ),
+            },
+            {
+                label: "Job Level",
+                previous: currentAssignment?.job_level?.name ?? "",
+                updated: getOptionName(
+                    employmentOptions.jobLevels,
+                    data.job_level_id,
+                    "name",
+                ),
+            },
+            {
+                label: "Immediate Supervisor",
+                previous: currentAssignment?.immediate_supervisor ?? "",
+                updated: data.immediate_supervisor,
+            },
+            {
+                label: "Work Location",
+                previous: currentAssignment?.work_location ?? "",
+                updated: data.work_location,
+            },
+            {
+                label: "Shift Schedule",
+                previous: currentAssignment?.shift_schedule?.name ?? "",
+                updated: getOptionName(
+                    employmentOptions.shiftSchedules,
+                    data.shift_schedule_id,
+                    "name",
+                ),
+            },
+        ];
+
+        fields.forEach((field) => {
+            const previous = field.date
+                ? field.previous.slice(0, 10)
+                : field.previous;
+
+            const updated = field.date ? field.updated : field.updated;
+
+            if (previous !== updated) {
+                changes.push({
+                    label: field.label,
+                    previous:
+                        field.date && previous
+                            ? formatDate(previous)
+                            : previous || "Not provided",
+                    updated:
+                        field.date && updated
+                            ? formatDate(updated)
+                            : updated || "Not provided",
+                });
+            }
+        });
+
+        return changes;
+    };
 
     const sectionTitle =
         "mb-4 border-b border-gray-200 pb-3 text-lg font-semibold text-gray-900 dark:border-gray-700 dark:text-white";
@@ -447,7 +879,7 @@ export default function Show({
                                     onChange={(e) =>
                                         searchForm.setData(
                                             "employee_id",
-                                            e.target.value
+                                            e.target.value,
                                         )
                                     }
                                     placeholder="Search Employee ID..."
@@ -574,6 +1006,13 @@ export default function Show({
                         </div>
 
                         <div>
+                            <p className={labelClass}>Age</p>
+                            <p className={valueClass}>
+                                {calculateAge(employee.date_of_birth)}
+                            </p>
+                        </div>
+
+                        <div>
                             <p className={labelClass}>Place of Birth</p>
                             <p className={valueClass}>
                                 {employee.place_of_birth || "—"}
@@ -584,6 +1023,13 @@ export default function Show({
                             <p className={labelClass}>Nationality</p>
                             <p className={valueClass}>
                                 {employee.nationality?.name || "—"}
+                            </p>
+                        </div>
+
+                        <div>
+                            <p className={labelClass}>Religion</p>
+                            <p className={valueClass}>
+                                {employee.religion || "—"}
                             </p>
                         </div>
 
@@ -600,6 +1046,53 @@ export default function Show({
                                 {employee.email || "—"}
                             </p>
                         </div>
+                    </div>
+
+                    {/* Emergency Contact Information */}
+                    <div className="mt-8">
+                        <h3 className="mb-4 text-base font-semibold text-[#367c3c]">
+                            Emergency Contact Information
+                        </h3>
+
+                        {employee.emergency_contacts?.length > 0 ? (
+                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                                <div>
+                                    <p className={labelClass}>Contact Person</p>
+                                    <p className={valueClass}>
+                                        {employee.emergency_contacts[0].name ||
+                                            "—"}
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <p className={labelClass}>Contact Number</p>
+                                    <p className={valueClass}>
+                                        {employee.emergency_contacts[0]
+                                            .contact_number || "—"}
+                                    </p>
+                                </div>
+
+                                <div>
+                                    <p className={labelClass}>Relationship</p>
+                                    <p className={valueClass}>
+                                        {employee.emergency_contacts[0]
+                                            .relationship || "—"}
+                                    </p>
+                                </div>
+
+                                <div className="sm:col-span-2 lg:col-span-3">
+                                    <p className={labelClass}>Address</p>
+                                    <p className={valueClass}>
+                                        {employee.emergency_contacts[0]
+                                            .address || "—"}
+                                    </p>
+                                </div>
+                            </div>
+                        ) : (
+                            <p className="text-sm text-gray-500 dark:text-gray-400">
+                                No emergency contact information available.
+                            </p>
+                        )}
                     </div>
 
                     {/* Address Information */}
@@ -709,35 +1202,418 @@ export default function Show({
                                     </button>
                                 </div>
 
-                                <p className="text-sm text-gray-500 dark:text-gray-400">
-                                    {latestEmployment
-                                        ? "Employment details are available. The details panel will be connected next."
-                                        : "No employment details have been added yet."}
-                                </p>
+                                {latestEmployment ? (
+                                    <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                                        <div>
+                                            <p className={labelClass}>
+                                                Employee Status
+                                            </p>
+                                            <p className={valueClass}>
+                                                {employee.employee_status
+                                                    ?.name || "—"}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <p className={labelClass}>
+                                                Employment Status
+                                            </p>
+                                            <p className={valueClass}>
+                                                {latestEmployment
+                                                    .employment_status?.name ||
+                                                    "—"}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <p className={labelClass}>
+                                                Date Hired
+                                            </p>
+                                            <p className={valueClass}>
+                                                {formatDate(
+                                                    latestEmployment.date_hired,
+                                                )}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <p className={labelClass}>
+                                                Position
+                                            </p>
+                                            <p className={valueClass}>
+                                                {currentAssignment?.position
+                                                    ?.position_name || "—"}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <p className={labelClass}>
+                                                Department
+                                            </p>
+                                            <p className={valueClass}>
+                                                {currentAssignment?.department
+                                                    ?.department_name || "—"}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <p className={labelClass}>
+                                                Division
+                                            </p>
+                                            <p className={valueClass}>
+                                                {currentAssignment?.division
+                                                    ?.division_name || "—"}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <p className={labelClass}>
+                                                Job Level
+                                            </p>
+                                            <p className={valueClass}>
+                                                {currentAssignment?.job_level
+                                                    ?.name || "—"}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <p className={labelClass}>
+                                                Immediate Supervisor
+                                            </p>
+                                            <p className={valueClass}>
+                                                {currentAssignment?.immediate_supervisor ||
+                                                    "—"}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <p className={labelClass}>
+                                                Date Regularization
+                                            </p>
+                                            <p className={valueClass}>
+                                                {formatDate(
+                                                    latestEmployment.date_regularization,
+                                                )}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <p className={labelClass}>
+                                                Separation Date
+                                            </p>
+                                            <p className={valueClass}>
+                                                {formatDate(
+                                                    latestEmployment.separation_date,
+                                                )}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <p className={labelClass}>
+                                                Work Location
+                                            </p>
+                                            <p className={valueClass}>
+                                                {currentAssignment?.work_location ||
+                                                    "—"}
+                                            </p>
+                                        </div>
+
+                                        <div>
+                                            <p className={labelClass}>
+                                                Shift Schedule
+                                            </p>
+                                            <p className={valueClass}>
+                                                {currentAssignment?.shift_schedule ? (
+                                                    <>
+                                                        {
+                                                            currentAssignment
+                                                                .shift_schedule
+                                                                .name
+                                                        }
+                                                        {currentAssignment
+                                                            .shift_schedule
+                                                            .start_time &&
+                                                            currentAssignment
+                                                                .shift_schedule
+                                                                .end_time && (
+                                                                <span className="ml-2 text-sm font-normal text-gray-500 dark:text-gray-400">
+                                                                    (
+                                                                    {formatTime(
+                                                                        currentAssignment
+                                                                            .shift_schedule
+                                                                            .start_time,
+                                                                    )}
+                                                                    {" - "}
+                                                                    {formatTime(
+                                                                        currentAssignment
+                                                                            .shift_schedule
+                                                                            .end_time,
+                                                                    )}
+                                                                    )
+                                                                </span>
+                                                            )}
+                                                    </>
+                                                ) : (
+                                                    "—"
+                                                )}
+                                            </p>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="rounded-lg border border-dashed border-gray-300 px-4 py-10 text-center dark:border-gray-700">
+                                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                                            No Employment Benefits details have
+                                            been added yet.
+                                        </p>
+                                    </div>
+                                )}
                             </div>
                         )}
+
+                        {/* Display saved Compensation and Bank Details. */}
 
                         {activeTab === "compensation" && (
                             <div>
-                                <h3 className="mb-2 text-base font-semibold text-gray-900 dark:text-white">
-                                    Compensation & Payroll Details
-                                </h3>
-                                <p className="text-sm text-gray-500 dark:text-gray-400">
-                                    Compensation and payroll information will be
-                                    displayed here.
-                                </p>
+                                <div className="mb-6 flex items-center justify-between">
+                                    <div>
+                                        <h3 className="text-base font-semibold text-gray-900 dark:text-white">
+                                            Compensation & Payroll Details
+                                        </h3>
+                                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                            View and manage employee
+                                            compensation and bank account
+                                            information.
+                                        </p>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setShowCompensationModal(true)
+                                        }
+                                        className="rounded-lg bg-[#367c3c] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#2d6832]"
+                                    >
+                                        {latestCompensation ||
+                                        primaryBankAccount
+                                            ? "Update"
+                                            : "Add"}
+                                    </button>
+                                </div>
+
+                                {/* Show saved compensation and bank details or an empty-state message. */}
+                                {latestCompensation || primaryBankAccount ? (
+                                    <div className="space-y-8">
+                                        {/* Compensation Details */}
+                                        <div>
+                                            <h4 className="mb-4 border-b border-gray-200 pb-2 text-sm font-semibold text-[#367c3c] dark:border-gray-700">
+                                                Compensation Details
+                                            </h4>
+
+                                            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                                                {[
+                                                    {
+                                                        label: "Salary Type",
+                                                        value: latestCompensation
+                                                            ?.salary_type?.name,
+                                                    },
+                                                    {
+                                                        label: "Basic Salary",
+                                                        value:
+                                                            latestCompensation?.basic_salary !=
+                                                            null
+                                                                ? `₱${Number(latestCompensation.basic_salary).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`
+                                                                : null,
+                                                    },
+                                                    {
+                                                        label: "Tax Status",
+                                                        value: latestCompensation
+                                                            ?.tax_status?.name,
+                                                    },
+                                                    {
+                                                        label: "Rice Allowance",
+                                                        value:
+                                                            latestCompensation?.rice_allowance !=
+                                                            null
+                                                                ? `₱${Number(latestCompensation.rice_allowance).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`
+                                                                : null,
+                                                    },
+                                                    {
+                                                        label: "Transpo Allowance",
+                                                        value:
+                                                            latestCompensation?.transpo_allowance !=
+                                                            null
+                                                                ? `₱${Number(latestCompensation.transpo_allowance).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`
+                                                                : null,
+                                                    },
+                                                    {
+                                                        label: "Meal Allowance",
+                                                        value:
+                                                            latestCompensation?.meal_allowance !=
+                                                            null
+                                                                ? `₱${Number(latestCompensation.meal_allowance).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`
+                                                                : null,
+                                                    },
+                                                    {
+                                                        label: "De minimis Allowance",
+                                                        value:
+                                                            latestCompensation?.de_minimis_allowance !=
+                                                            null
+                                                                ? `₱${Number(latestCompensation.de_minimis_allowance).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`
+                                                                : null,
+                                                    },
+                                                ].map((item) => (
+                                                    <div key={item.label}>
+                                                        <p
+                                                            className={
+                                                                labelClass
+                                                            }
+                                                        >
+                                                            {item.label}
+                                                        </p>
+                                                        <p
+                                                            className={
+                                                                valueClass
+                                                            }
+                                                        >
+                                                            {item.value ||
+                                                                "Not provided"}
+                                                        </p>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+
+                                        {/* Bank Details */}
+                                        <div>
+                                            <h4 className="mb-4 border-b border-gray-200 pb-2 text-sm font-semibold text-[#367c3c] dark:border-gray-700">
+                                                Bank Details
+                                            </h4>
+
+                                            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                                                {[
+                                                    {
+                                                        label: "Bank Name",
+                                                        value: primaryBankAccount?.bank_name,
+                                                    },
+                                                    {
+                                                        label: "Account Number",
+                                                        value: primaryBankAccount?.bank_account_number,
+                                                    },
+                                                    {
+                                                        label: "Bank Account Status",
+                                                        value: primaryBankAccount?.bank_account_status
+                                                            ? primaryBankAccount.bank_account_status
+                                                                  .charAt(0)
+                                                                  .toUpperCase() +
+                                                              primaryBankAccount.bank_account_status.slice(
+                                                                  1,
+                                                              )
+                                                            : null,
+                                                    },
+                                                ].map((item) => (
+                                                    <div key={item.label}>
+                                                        <p
+                                                            className={
+                                                                labelClass
+                                                            }
+                                                        >
+                                                            {item.label}
+                                                        </p>
+                                                        <p
+                                                            className={
+                                                                valueClass
+                                                            }
+                                                        >
+                                                            {item.value ||
+                                                                "Not provided"}
+                                                        </p>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="rounded-lg border border-dashed border-gray-300 px-4 py-10 text-center dark:border-gray-700">
+                                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                                            No Compensation & Payroll details
+                                            have been added yet.
+                                        </p>
+                                    </div>
+                                )}
                             </div>
                         )}
 
+                        {/* Display employee government identification details. */}
                         {activeTab === "government" && (
                             <div>
-                                <h3 className="mb-2 text-base font-semibold text-gray-900 dark:text-white">
-                                    Government Benefits Details
-                                </h3>
-                                <p className="text-sm text-gray-500 dark:text-gray-400">
-                                    Government benefits information will be
-                                    displayed here.
-                                </p>
+                                <div className="mb-6 flex items-center justify-between">
+                                    <div>
+                                        <h3 className="text-base font-semibold text-gray-900 dark:text-white">
+                                            Government Benefits Details
+                                        </h3>
+                                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                            View and manage employee government
+                                            identification information.
+                                        </p>
+                                    </div>
+
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            setShowGovernmentModal(true)
+                                        }
+                                        className="rounded-lg bg-[#367c3c] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#2d6832]"
+                                    >
+                                        {employee.government_ids
+                                            ? "Update"
+                                            : "Add"}
+                                    </button>
+                                </div>
+
+                                {/* Show saved government details or an empty-state message. */}
+                                {employee.government_ids ? (
+                                    <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+                                        {[
+                                            {
+                                                label: "SSS Number",
+                                                value: employee.government_ids
+                                                    .sss_number,
+                                            },
+                                            {
+                                                label: "PhilHealth Number",
+                                                value: employee.government_ids
+                                                    .philhealth_number,
+                                            },
+                                            {
+                                                label: "Pag-IBIG Number",
+                                                value: employee.government_ids
+                                                    .pagibig_number,
+                                            },
+                                            {
+                                                label: "TIN",
+                                                value: employee.government_ids
+                                                    .tin,
+                                            },
+                                        ].map((item) => (
+                                            <div key={item.label}>
+                                                <p className={labelClass}>
+                                                    {item.label}
+                                                </p>
+                                                <p className={valueClass}>
+                                                    {item.value ||
+                                                        "Not provided"}
+                                                </p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div className="rounded-lg border border-dashed border-gray-300 px-4 py-10 text-center dark:border-gray-700">
+                                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                                            No Government Benefits details have
+                                            been added yet.
+                                        </p>
+                                    </div>
+                                )}
                             </div>
                         )}
                     </div>
@@ -788,7 +1664,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "first_name",
-                                                            e.target.value
+                                                            e.target.value,
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -803,7 +1679,6 @@ export default function Show({
                                                     </p>
                                                 )}
                                             </div>
-
                                             <div>
                                                 <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
                                                     Middle Name
@@ -817,13 +1692,12 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "middle_name",
-                                                            e.target.value
+                                                            e.target.value,
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
                                                 />
                                             </div>
-
                                             <div>
                                                 <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
                                                     Last Name *
@@ -837,7 +1711,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "last_name",
-                                                            e.target.value
+                                                            e.target.value,
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -852,7 +1726,6 @@ export default function Show({
                                                     </p>
                                                 )}
                                             </div>
-
                                             <div>
                                                 <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
                                                     Gender *
@@ -865,7 +1738,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "gender_id",
-                                                            e.target.value
+                                                            e.target.value,
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -883,7 +1756,7 @@ export default function Show({
                                                             >
                                                                 {option.name}
                                                             </option>
-                                                        )
+                                                        ),
                                                     )}
                                                 </select>
                                                 {personalForm.errors
@@ -896,7 +1769,6 @@ export default function Show({
                                                     </p>
                                                 )}
                                             </div>
-
                                             <div>
                                                 <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
                                                     Civil Status *
@@ -909,7 +1781,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "civil_status_id",
-                                                            e.target.value
+                                                            e.target.value,
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -927,7 +1799,7 @@ export default function Show({
                                                             >
                                                                 {option.name}
                                                             </option>
-                                                        )
+                                                        ),
                                                     )}
                                                 </select>
                                                 {personalForm.errors
@@ -940,7 +1812,6 @@ export default function Show({
                                                     </p>
                                                 )}
                                             </div>
-
                                             <div>
                                                 <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
                                                     Nationality *
@@ -953,7 +1824,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "nationality_id",
-                                                            e.target.value
+                                                            e.target.value,
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -971,7 +1842,7 @@ export default function Show({
                                                             >
                                                                 {option.name}
                                                             </option>
-                                                        )
+                                                        ),
                                                     )}
                                                 </select>
                                                 {personalForm.errors
@@ -983,6 +1854,26 @@ export default function Show({
                                                         }
                                                     </p>
                                                 )}
+                                            </div>
+
+                                            <div className="space-y-2">
+                                                <Label htmlFor="religion">
+                                                    Religion
+                                                </Label>
+                                                <Input
+                                                    id="religion"
+                                                    value={
+                                                        personalForm.data
+                                                            .religion
+                                                    }
+                                                    onChange={(e) =>
+                                                        personalForm.setData(
+                                                            "religion",
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    placeholder="Enter religion"
+                                                />
                                             </div>
 
                                             <div>
@@ -998,7 +1889,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "date_of_birth",
-                                                            e.target.value
+                                                            e.target.value,
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1013,7 +1904,6 @@ export default function Show({
                                                     </p>
                                                 )}
                                             </div>
-
                                             <div>
                                                 <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
                                                     Place of Birth *
@@ -1027,7 +1917,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "place_of_birth",
-                                                            e.target.value
+                                                            e.target.value,
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1056,7 +1946,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "contact_number",
-                                                            e.target.value
+                                                            e.target.value,
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1084,7 +1974,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "email",
-                                                            e.target.value
+                                                            e.target.value,
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1097,6 +1987,136 @@ export default function Show({
                                                         }
                                                     </p>
                                                 )}
+                                            </div>
+                                        </div>
+                                    </section>
+
+                                    <section>
+                                        <h3 className="mb-4 border-b border-gray-200 pb-2 font-semibold text-[#367c3c] dark:border-gray-700">
+                                            Emergency Contact Information
+                                        </h3>
+                                        {/* Emergency Contact Information */}
+                                        <div className="space-y-4">
+                                            <div>
+                                                <p className="text-sm text-muted-foreground">
+                                                    Provide the contact details
+                                                    of someone to reach in case
+                                                    of emergency.
+                                                </p>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="emergency_contact_name">
+                                                        Contact Person
+                                                    </Label>
+                                                    <Input
+                                                        id="emergency_contact_name"
+                                                        value={
+                                                            personalForm.data
+                                                                .emergency_contact
+                                                                .name
+                                                        }
+                                                        onChange={(e) =>
+                                                            personalForm.setData(
+                                                                "emergency_contact",
+                                                                {
+                                                                    ...personalForm
+                                                                        .data
+                                                                        .emergency_contact,
+                                                                    name: e
+                                                                        .target
+                                                                        .value,
+                                                                },
+                                                            )
+                                                        }
+                                                        placeholder="Enter contact person's name"
+                                                    />
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="emergency_contact_number">
+                                                        Contact Number
+                                                    </Label>
+                                                    <Input
+                                                        id="emergency_contact_number"
+                                                        value={
+                                                            personalForm.data
+                                                                .emergency_contact
+                                                                .contact_number
+                                                        }
+                                                        onChange={(e) =>
+                                                            personalForm.setData(
+                                                                "emergency_contact",
+                                                                {
+                                                                    ...personalForm
+                                                                        .data
+                                                                        .emergency_contact,
+                                                                    contact_number:
+                                                                        e.target
+                                                                            .value,
+                                                                },
+                                                            )
+                                                        }
+                                                        placeholder="Enter contact number"
+                                                    />
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="emergency_contact_relationship">
+                                                        Relationship
+                                                    </Label>
+                                                    <Input
+                                                        id="emergency_contact_relationship"
+                                                        value={
+                                                            personalForm.data
+                                                                .emergency_contact
+                                                                .relationship
+                                                        }
+                                                        onChange={(e) =>
+                                                            personalForm.setData(
+                                                                "emergency_contact",
+                                                                {
+                                                                    ...personalForm
+                                                                        .data
+                                                                        .emergency_contact,
+                                                                    relationship:
+                                                                        e.target
+                                                                            .value,
+                                                                },
+                                                            )
+                                                        }
+                                                        placeholder="e.g. Spouse, Parent, Sibling"
+                                                    />
+                                                </div>
+
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="emergency_contact_address">
+                                                        Address
+                                                    </Label>
+                                                    <Input
+                                                        id="emergency_contact_address"
+                                                        value={
+                                                            personalForm.data
+                                                                .emergency_contact
+                                                                .address
+                                                        }
+                                                        onChange={(e) =>
+                                                            personalForm.setData(
+                                                                "emergency_contact",
+                                                                {
+                                                                    ...personalForm
+                                                                        .data
+                                                                        .emergency_contact,
+                                                                    address:
+                                                                        e.target
+                                                                            .value,
+                                                                },
+                                                            )
+                                                        }
+                                                        placeholder="Enter emergency contact address"
+                                                    />
+                                                </div>
                                             </div>
                                         </div>
                                     </section>
@@ -1129,7 +2149,7 @@ export default function Show({
                                                                 address_line:
                                                                     e.target
                                                                         .value,
-                                                            }
+                                                            },
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1157,7 +2177,7 @@ export default function Show({
                                                                 barangay:
                                                                     e.target
                                                                         .value,
-                                                            }
+                                                            },
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1185,7 +2205,7 @@ export default function Show({
                                                                 city_municipality:
                                                                     e.target
                                                                         .value,
-                                                            }
+                                                            },
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1213,7 +2233,7 @@ export default function Show({
                                                                 province:
                                                                     e.target
                                                                         .value,
-                                                            }
+                                                            },
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1241,7 +2261,7 @@ export default function Show({
                                                                 postal_code:
                                                                     e.target
                                                                         .value,
-                                                            }
+                                                            },
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1264,7 +2284,7 @@ export default function Show({
                                                     const checked =
                                                         e.target.checked;
                                                     setSameAsCurrentAddress(
-                                                        checked
+                                                        checked,
                                                     );
 
                                                     if (checked) {
@@ -1274,7 +2294,7 @@ export default function Show({
                                                                 ...personalForm
                                                                     .data
                                                                     .current_address,
-                                                            }
+                                                            },
                                                         );
                                                     }
                                                 }}
@@ -1305,7 +2325,7 @@ export default function Show({
                                                                 address_line:
                                                                     e.target
                                                                         .value,
-                                                            }
+                                                            },
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1333,7 +2353,7 @@ export default function Show({
                                                                 barangay:
                                                                     e.target
                                                                         .value,
-                                                            }
+                                                            },
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1361,7 +2381,7 @@ export default function Show({
                                                                 city_municipality:
                                                                     e.target
                                                                         .value,
-                                                            }
+                                                            },
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1389,7 +2409,7 @@ export default function Show({
                                                                 province:
                                                                     e.target
                                                                         .value,
-                                                            }
+                                                            },
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1417,7 +2437,7 @@ export default function Show({
                                                                 postal_code:
                                                                     e.target
                                                                         .value,
-                                                            }
+                                                            },
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1438,7 +2458,7 @@ export default function Show({
                                             onChange={(e) =>
                                                 personalForm.setData(
                                                     "picture",
-                                                    e.target.files?.[0] ?? null
+                                                    e.target.files?.[0] ?? null,
                                                 )
                                             }
                                             className="block w-full text-sm text-gray-600 dark:text-gray-300
@@ -1557,7 +2577,7 @@ export default function Show({
                                                                 </span>
                                                             </td>
                                                         </tr>
-                                                    )
+                                                    ),
                                                 )}
                                             </tbody>
                                         </table>
@@ -1609,7 +2629,9 @@ export default function Show({
                                             ? "Update Employment Details"
                                             : "Add Employment Details"}
                                     </h2>
-
+                                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                        Employee ID: {employee.employee_id}
+                                    </p>
                                     <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
                                         All fields are optional.
                                     </p>
@@ -1639,7 +2661,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "employee_status_id",
-                                                        e.target.value
+                                                        e.target.value,
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1655,7 +2677,7 @@ export default function Show({
                                                         >
                                                             {option.name}
                                                         </option>
-                                                    )
+                                                    ),
                                                 )}
                                             </select>
                                         </div>
@@ -1671,7 +2693,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "employment_status_id",
-                                                        e.target.value
+                                                        e.target.value,
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1687,7 +2709,7 @@ export default function Show({
                                                         >
                                                             {option.name}
                                                         </option>
-                                                    )
+                                                    ),
                                                 )}
                                             </select>
                                         </div>
@@ -1704,7 +2726,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "position_id",
-                                                        e.target.value
+                                                        e.target.value,
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1722,7 +2744,7 @@ export default function Show({
                                                                 option.position_name
                                                             }
                                                         </option>
-                                                    )
+                                                    ),
                                                 )}
                                             </select>
                                         </div>
@@ -1736,7 +2758,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "job_level_id",
-                                                        e.target.value
+                                                        e.target.value,
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1752,7 +2774,7 @@ export default function Show({
                                                         >
                                                             {option.name}
                                                         </option>
-                                                    )
+                                                    ),
                                                 )}
                                             </select>
                                         </div>
@@ -1789,7 +2811,7 @@ export default function Show({
                                                                 option.department_name
                                                             }
                                                         </option>
-                                                    )
+                                                    ),
                                                 )}
                                             </select>
                                         </div>
@@ -1803,7 +2825,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "division_id",
-                                                        e.target.value
+                                                        e.target.value,
                                                     )
                                                 }
                                                 disabled={!data.department_id}
@@ -1822,7 +2844,7 @@ export default function Show({
                                                                 option.division_name
                                                             }
                                                         </option>
-                                                    )
+                                                    ),
                                                 )}
                                             </select>
                                         </div>
@@ -1840,7 +2862,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "date_hired",
-                                                        e.target.value
+                                                        e.target.value,
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1857,7 +2879,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "date_regularization",
-                                                        e.target.value
+                                                        e.target.value,
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1874,7 +2896,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "separation_date",
-                                                        e.target.value
+                                                        e.target.value,
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1896,7 +2918,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "immediate_supervisor",
-                                                        e.target.value
+                                                        e.target.value,
                                                     )
                                                 }
                                                 placeholder="Enter supervisor name"
@@ -1914,7 +2936,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "work_location",
-                                                        e.target.value
+                                                        e.target.value,
                                                     )
                                                 }
                                                 placeholder="Enter work location"
@@ -1933,7 +2955,7 @@ export default function Show({
                                             onChange={(e) =>
                                                 setData(
                                                     "shift_schedule_id",
-                                                    e.target.value
+                                                    e.target.value,
                                                 )
                                             }
                                             className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -1949,7 +2971,7 @@ export default function Show({
                                                     >
                                                         {option.name}
                                                     </option>
-                                                )
+                                                ),
                                             )}
                                         </select>
                                     </div>
@@ -1965,7 +2987,7 @@ export default function Show({
                                                 value={
                                                     selectedShiftSchedule?.start_time?.slice(
                                                         0,
-                                                        5
+                                                        5,
                                                     ) ?? ""
                                                 }
                                                 readOnly
@@ -1982,7 +3004,7 @@ export default function Show({
                                                 value={
                                                     selectedShiftSchedule?.end_time?.slice(
                                                         0,
-                                                        5
+                                                        5,
                                                     ) ?? ""
                                                 }
                                                 readOnly
@@ -2018,6 +3040,394 @@ export default function Show({
                     </div>
                 )}
             </div>
+            {/* Employment Details Confirmation Modal */}
+            {showEmploymentConfirmation && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+                    <div className="w-full max-w-3xl overflow-hidden rounded-xl bg-white shadow-xl dark:bg-gray-900">
+                        {/* Header */}
+                        <div className="border-b border-gray-200 p-5 dark:border-gray-700">
+                            <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                                Confirm Employment Details Update
+                            </h2>
+                            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                Please review the changes before saving.
+                            </p>
+                        </div>
+
+                        {/* Changes Table */}
+                        <div className="max-h-[60vh] overflow-y-auto p-5">
+                            {getChangedEmploymentFields().length > 0 ? (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm">
+                                        <thead>
+                                            <tr className="border-b border-gray-200 text-left dark:border-gray-700">
+                                                <th className="px-3 py-3 font-semibold text-gray-700 dark:text-gray-300">
+                                                    Field
+                                                </th>
+                                                <th className="px-3 py-3 font-semibold text-gray-700 dark:text-gray-300">
+                                                    Previous Value
+                                                </th>
+                                                <th className="px-2 py-3"></th>
+                                                <th className="px-3 py-3 font-semibold text-gray-700 dark:text-gray-300">
+                                                    New Value
+                                                </th>
+                                            </tr>
+                                        </thead>
+
+                                        <tbody>
+                                            {getChangedEmploymentFields().map(
+                                                (change, index) => (
+                                                    <tr
+                                                        key={index}
+                                                        className="border-b border-gray-100 dark:border-gray-800"
+                                                    >
+                                                        <td className="px-3 py-3 font-medium text-gray-900 dark:text-white">
+                                                            {change.label}
+                                                        </td>
+                                                        <td className="px-3 py-3 text-gray-500 dark:text-gray-400">
+                                                            {change.previous}
+                                                        </td>
+
+                                                        <td className="px-2 py-3 text-center">
+                                                            <span className="font-bold text-[#367c3c]">
+                                                                →
+                                                            </span>
+                                                        </td>
+
+                                                        <td className="px-3 py-3 font-medium text-[#367c3c]">
+                                                            {change.updated}
+                                                        </td>
+                                                    </tr>
+                                                ),
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ) : (
+                                <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                                    No changes detected.
+                                </p>
+                            )}
+                        </div>
+
+                        {/* Footer */}
+                        <div className="flex flex-col-reverse justify-end gap-3 border-t border-gray-200 p-5 sm:flex-row dark:border-gray-700">
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setShowEmploymentConfirmation(false)
+                                }
+                                className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800"
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={confirmEmploymentDetailsUpdate}
+                                disabled={
+                                    getChangedEmploymentFields().length === 0 ||
+                                    processing
+                                }
+                                className="rounded-lg bg-[#367c3c] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2b6330] disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {processing ? "Saving..." : "Confirm & Save"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Government Benefits Add/Update Modal */}
+            {showGovernmentModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div className="w-full max-w-3xl overflow-hidden rounded-xl bg-white shadow-xl dark:bg-[#171b18]">
+                        {/* Government Benefits Modal Header */}
+                        <div className="flex items-center justify-between border-b border-gray-200 p-5 dark:border-gray-700">
+                            <div>
+                                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                                    {employee.government_ids
+                                        ? "Update Government Benefits Details"
+                                        : "Add Government Benefits Details"}
+                                </h2>
+                                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                    Employee ID: {employee.employee_id}
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => setShowGovernmentModal(false)}
+                                className="text-xl text-gray-500 hover:text-gray-800 dark:hover:text-white"
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        <form onSubmit={submitGovernmentBenefits}>
+                            <div className="max-h-[70vh] space-y-5 overflow-y-auto p-6">
+                                {/* Government Identification Fields */}
+                                <section>
+                                    <h3 className="mb-4 border-b border-gray-200 pb-2 font-semibold text-[#367c3c] dark:border-gray-700">
+                                        Government Identification Numbers
+                                    </h3>
+
+                                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                                        {/* SSS Number */}
+                                        <div>
+                                            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                SSS Number
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={
+                                                    governmentForm.data
+                                                        .sss_number
+                                                }
+                                                onChange={(e) =>
+                                                    governmentForm.setData(
+                                                        "sss_number",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Enter SSS Number"
+                                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                            />
+                                            {governmentForm.errors
+                                                .sss_number && (
+                                                <p className="mt-1 text-xs text-red-500">
+                                                    {
+                                                        governmentForm.errors
+                                                            .sss_number
+                                                    }
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* PhilHealth Number */}
+                                        <div>
+                                            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                PhilHealth Number
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={
+                                                    governmentForm.data
+                                                        .philhealth_number
+                                                }
+                                                onChange={(e) =>
+                                                    governmentForm.setData(
+                                                        "philhealth_number",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Enter PhilHealth Number"
+                                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                            />
+                                            {governmentForm.errors
+                                                .philhealth_number && (
+                                                <p className="mt-1 text-xs text-red-500">
+                                                    {
+                                                        governmentForm.errors
+                                                            .philhealth_number
+                                                    }
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* Pag-IBIG Number */}
+                                        <div>
+                                            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                Pag-IBIG Number
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={
+                                                    governmentForm.data
+                                                        .pagibig_number
+                                                }
+                                                onChange={(e) =>
+                                                    governmentForm.setData(
+                                                        "pagibig_number",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Enter Pag-IBIG Number"
+                                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                            />
+                                            {governmentForm.errors
+                                                .pagibig_number && (
+                                                <p className="mt-1 text-xs text-red-500">
+                                                    {
+                                                        governmentForm.errors
+                                                            .pagibig_number
+                                                    }
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        {/* TIN */}
+                                        <div>
+                                            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                TIN
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={governmentForm.data.tin}
+                                                onChange={(e) =>
+                                                    governmentForm.setData(
+                                                        "tin",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Enter TIN"
+                                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                            />
+                                            {governmentForm.errors.tin && (
+                                                <p className="mt-1 text-xs text-red-500">
+                                                    {governmentForm.errors.tin}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                    All fields are optional. Leave blank any
+                                    government identification number that is not
+                                    yet available.
+                                </p>
+                            </div>
+
+                            {/* Government Benefits Modal Actions */}
+                            <div className="flex justify-end gap-3 border-t border-gray-200 p-5 dark:border-gray-700">
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setShowGovernmentModal(false)
+                                    }
+                                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300"
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    disabled={governmentForm.processing}
+                                    className="rounded-lg bg-[#367c3c] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2d6832] disabled:opacity-50"
+                                >
+                                    {governmentForm.processing
+                                        ? "Saving..."
+                                        : employee.government_ids
+                                          ? "Review Changes"
+                                          : "Save Details"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Government Benefits Confirmation Preview Modal */}
+            {showGovernmentConfirmation && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+                    <div className="w-full max-w-3xl overflow-hidden rounded-xl bg-white shadow-xl dark:bg-gray-900">
+                        {/* Government Benefits Confirmation Header */}
+                        <div className="border-b border-gray-200 p-5 dark:border-gray-700">
+                            <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                                Confirm Government Benefits Update
+                            </h2>
+                            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                Please review the changes before saving.
+                            </p>
+                        </div>
+
+                        {/* Government Benefits Changes Table */}
+                        <div className="max-h-[60vh] overflow-y-auto p-5">
+                            {getChangedGovernmentFields().length > 0 ? (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm">
+                                        <thead>
+                                            <tr className="border-b border-gray-200 text-left dark:border-gray-700">
+                                                <th className="px-3 py-3 font-semibold text-gray-700 dark:text-gray-300">
+                                                    Field
+                                                </th>
+                                                <th className="px-3 py-3 font-semibold text-gray-700 dark:text-gray-300">
+                                                    Previous Value
+                                                </th>
+                                                <th className="px-2 py-3"></th>
+                                                <th className="px-3 py-3 font-semibold text-gray-700 dark:text-gray-300">
+                                                    New Value
+                                                </th>
+                                            </tr>
+                                        </thead>
+
+                                        <tbody>
+                                            {getChangedGovernmentFields().map(
+                                                (change, index) => (
+                                                    <tr
+                                                        key={index}
+                                                        className="border-b border-gray-100 dark:border-gray-800"
+                                                    >
+                                                        <td className="px-3 py-3 font-medium text-gray-900 dark:text-white">
+                                                            {change.label}
+                                                        </td>
+
+                                                        <td className="px-3 py-3 text-gray-500 dark:text-gray-400">
+                                                            {change.previous}
+                                                        </td>
+
+                                                        <td className="px-2 py-3 text-center">
+                                                            <span className="font-bold text-[#367c3c]">
+                                                                →
+                                                            </span>
+                                                        </td>
+
+                                                        <td className="px-3 py-3 font-medium text-[#367c3c]">
+                                                            {change.updated}
+                                                        </td>
+                                                    </tr>
+                                                ),
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ) : (
+                                <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                                    No changes detected.
+                                </p>
+                            )}
+                        </div>
+
+                        {/* Government Benefits Confirmation Actions */}
+                        <div className="flex flex-col-reverse justify-end gap-3 border-t border-gray-200 p-5 sm:flex-row dark:border-gray-700">
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setShowGovernmentConfirmation(false)
+                                }
+                                className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800"
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={confirmGovernmentBenefitsUpdate}
+                                disabled={
+                                    getChangedGovernmentFields().length === 0 ||
+                                    governmentForm.processing
+                                }
+                                className="rounded-lg bg-[#367c3c] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2b6330] disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {governmentForm.processing
+                                    ? "Saving..."
+                                    : "Confirm & Save"}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </>
     );
 }

@@ -10,6 +10,9 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+// Import compensation-related models.
+use App\Models\SalaryType;
+use App\Models\TaxStatus;
 
 class EmployeeController extends Controller
 {
@@ -207,9 +210,16 @@ class EmployeeController extends Controller
             'date_of_birth' => ['required', 'date', 'before:today'],
             'place_of_birth' => ['required', 'string', 'max:255'],
             'nationality_id' => ['required', 'exists:nationalities,id'],
+            'religion' => ['nullable', 'string', 'max:100'],
             'contact_number' => ['required', 'string', 'max:30'],
             'email' => ['nullable', 'email', 'max:255'],
             'picture' => ['nullable', 'image', 'mimes:jpg,jpeg,png', 'max:2048'],
+
+            // Emergency Contact
+            'emergency_contact.name' => ['nullable', 'string', 'max:150'],
+            'emergency_contact.contact_number' => ['nullable', 'string', 'max:30'],
+            'emergency_contact.relationship' => ['nullable', 'string', 'max:100'],
+            'emergency_contact.address' => ['nullable', 'string'],
 
             // Current Address
             'current_address.address_line' => ['required', 'string', 'max:255'],
@@ -228,15 +238,21 @@ class EmployeeController extends Controller
 
         $currentAddress = $validated['current_address'];
         $permanentAddress = $validated['permanent_address'];
+        $emergencyContact = $validated['emergency_contact'] ?? [];
 
-        unset($validated['current_address'], $validated['permanent_address']);
+        unset(
+            $validated['current_address'],
+            $validated['permanent_address'],
+            $validated['emergency_contact']
+        );
 
         DB::transaction(function () use (
             $request,
             $employee,
             $validated,
             $currentAddress,
-            $permanentAddress
+            $permanentAddress,
+            $emergencyContact
         ) {
             // Replace the profile picture only when a new one is uploaded.
             if ($request->hasFile('picture')) {
@@ -260,6 +276,20 @@ class EmployeeController extends Controller
                 ['address_type' => 'current'],
                 $currentAddress
             );
+
+            // Update or create emergency contact
+            if (collect($emergencyContact)->contains(fn($value) => filled($value))) {
+                $existingEmergencyContact = $employee->emergencyContacts()->first();
+
+                if ($existingEmergencyContact) {
+                    $existingEmergencyContact->update($emergencyContact);
+                } else {
+                    $employee->emergencyContacts()->create($emergencyContact);
+                }
+            } else {
+                // Remove the existing emergency contact if all fields are empty
+                $employee->emergencyContacts()->delete();
+            }
 
             // Update or create permanent address.
             $employee->addresses()->updateOrCreate(
@@ -294,26 +324,45 @@ class EmployeeController extends Controller
         return redirect()->route('employees.show', $employee);
     }
 
+
     // Display the specified employee details.
     public function show(Employee $employee): Response
     {
+
+        // Load employee details and sort employment and compensation records from newest to oldest.
         $employee->load([
             'gender',
             'civilStatus',
             'nationality',
             'addresses',
+            'emergencyContacts',
             'employeeStatus',
-            'employments.employmentStatus',
-            'employments.assignments.position',
-            'employments.assignments.department',
-            'employments.assignments.division',
-            'employments.assignments.jobLevel',
-            'employments.assignments.shiftSchedule',
+            'governmentIds',
+            'bankAccounts',
+
+            'employments' => function ($query) {
+                $query->orderByDesc('id')->with([
+                    'employmentStatus',
+                    'assignments.position',
+                    'assignments.department',
+                    'assignments.division',
+                    'assignments.jobLevel',
+                    'assignments.shiftSchedule',
+
+                    'compensations' => function ($compensationQuery) {
+                        $compensationQuery
+                            ->orderByDesc('id')
+                            ->with(['salaryType', 'taxStatus']);
+                    },
+                ]);
+            },
         ]);
+
 
         return Inertia::render('employees/Show', [
             'employee' => $employee,
 
+            // Provide dropdown options for Personal Details.
             'personalOptions' => [
                 'genders' => \App\Models\Gender::orderBy('name')
                     ->get(['id', 'name']),
@@ -325,6 +374,7 @@ class EmployeeController extends Controller
                     ->get(['id', 'name']),
             ],
 
+            // Provide dropdown options for Employment Details.
             'employmentOptions' => [
                 'employeeStatuses' => \App\Models\EmployeeStatus::where('status', 'active')
                     ->orderBy('name')
@@ -355,9 +405,16 @@ class EmployeeController extends Controller
                     ->get(['id', 'name', 'start_time', 'end_time']),
             ],
 
+            // Provide dropdown options for Compensation and Payroll.
+            'compensationOptions' => [
+                'salaryTypes' => \App\Models\SalaryType::orderBy('name')
+                    ->get(['id', 'name']),
+
+                'taxStatuses' => \App\Models\TaxStatus::orderBy('name')
+                    ->get(['id', 'name']),
+            ],
         ]);
     }
-
     // Save the employment details of the specified employee.
     public function saveEmploymentDetails(
         Request $request,
@@ -525,5 +582,147 @@ class EmployeeController extends Controller
         return redirect()
             ->back()
             ->with('success', 'Employment details successfully saved.');
+    }
+
+    // Save or update an employee's Government Benefits information.
+    public function saveGovernmentBenefits(
+        Request $request,
+        Employee $employee
+    ): RedirectResponse {
+        // Validate the government identification numbers.
+        $validated = $request->validate([
+            'sss_number' => ['nullable', 'string', 'max:50'],
+            'philhealth_number' => ['nullable', 'string', 'max:50'],
+            'pagibig_number' => ['nullable', 'string', 'max:50'],
+            'tin' => ['nullable', 'string', 'max:50'],
+        ]);
+
+        // Check whether at least one government ID has been provided.
+        $hasGovernmentData = collect($validated)->contains(
+            fn($value) => filled($value)
+        );
+
+        // Save or update the government ID record.
+        DB::transaction(function () use ($employee, $validated, $hasGovernmentData) {
+            if (!$hasGovernmentData) {
+                // Remove the record if all government ID fields are cleared.
+                $employee->governmentIds()->delete();
+
+                return;
+            }
+
+            // Create a new record or update the employee's existing record.
+            $employee->governmentIds()->updateOrCreate(
+                ['employee_id' => $employee->id],
+                $validated
+            );
+        });
+
+        return redirect()
+            ->back()
+            ->with('success', 'Government Benefits information successfully saved.');
+    }
+
+
+    // Save or update an employee's Compensation and Bank Details.
+    public function saveCompensation(
+        Request $request,
+        Employee $employee
+    ): RedirectResponse {
+        // Validate compensation and bank account information.
+        $validated = $request->validate([
+            'salary_type_id' => ['nullable', 'exists:salary_types,id'],
+            // Use zero when Basic Salary is left blank because the database requires a value.
+            'basic_salary' => $validated['basic_salary'] ?? 0,
+            'tax_status_id' => ['nullable', 'exists:tax_statuses,id'],
+            'rice_allowance' => ['nullable', 'numeric', 'min:0'],
+            'transpo_allowance' => ['nullable', 'numeric', 'min:0'],
+            'meal_allowance' => ['nullable', 'numeric', 'min:0'],
+            'de_minimis_allowance' => ['nullable', 'numeric', 'min:0'],
+
+            'bank_name' => ['nullable', 'string', 'max:150'],
+            'bank_account_number' => ['nullable', 'string', 'max:100'],
+            'bank_account_status' => [
+                'nullable',
+                Rule::in(['active', 'inactive']),
+            ],
+        ]);
+
+        // Separate compensation fields from bank account fields.
+        $compensationData = [
+            'salary_type_id' => $validated['salary_type_id'] ?? null,
+            // Use zero when Basic Salary is left blank because the database requires a value.
+            'basic_salary' => $validated['basic_salary'] ?? 0,
+            'tax_status_id' => $validated['tax_status_id'] ?? null,
+            'rice_allowance' => $validated['rice_allowance'] ?? null,
+            'transpo_allowance' => $validated['transpo_allowance'] ?? null,
+            'meal_allowance' => $validated['meal_allowance'] ?? null,
+            'de_minimis_allowance' => $validated['de_minimis_allowance'] ?? null,
+        ];
+
+        $bankData = [
+            'bank_name' => $validated['bank_name'] ?? null,
+            'bank_account_number' => $validated['bank_account_number'] ?? null,
+            'bank_account_status' => $validated['bank_account_status'] ?? null,
+        ];
+
+        // Check whether any compensation or bank information was provided.
+        $hasCompensationData = collect($compensationData)->contains(
+            fn($value) => $value !== null && $value !== ''
+        );
+
+        $hasBankData = collect($bankData)->contains(
+            fn($value) => filled($value)
+        );
+
+        // Save compensation and bank details together.
+        DB::transaction(function () use (
+            $employee,
+            $compensationData,
+            $bankData,
+            $hasCompensationData,
+            $hasBankData
+        ) {
+            // Find the employee's latest employment record.
+            $employment = $employee->employments()
+                ->latest('id')
+                ->first();
+
+            // Save compensation only when an employment record exists.
+            if ($hasCompensationData && $employment) {
+                $compensation = $employment->compensations()
+                    ->latest('id')
+                    ->first();
+
+                if ($compensation) {
+                    $compensation->update($compensationData);
+                } else {
+                    $employment->compensations()->create([
+                        ...$compensationData,
+                        'effective_from' => now()->toDateString(),
+                    ]);
+                }
+            }
+
+            // Save or update the employee's primary bank account.
+            if ($hasBankData) {
+                $bankAccount = $employee->bankAccounts()
+                    ->where('is_primary', true)
+                    ->first();
+
+                if ($bankAccount) {
+                    $bankAccount->update($bankData);
+                } else {
+                    $employee->bankAccounts()->create([
+                        ...$bankData,
+                        'is_primary' => true,
+                    ]);
+                }
+            }
+        });
+
+        return redirect()
+            ->back()
+            ->with('success', 'Compensation and Payroll information successfully saved.');
     }
 }

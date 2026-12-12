@@ -12,6 +12,7 @@ use App\Http\Controllers\ShiftScheduleController;
 use App\Http\Controllers\EmploymentStatusController;
 use App\Http\Controllers\EmployeeStatusController;
 use App\Http\Controllers\TaxStatusController;
+use App\Http\Controllers\SalaryTypeController;
 
 Route::inertia('/', 'welcome')->name('home');
 
@@ -32,7 +33,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::post('/employees', [EmployeeController::class, 'store'])
         ->name('employees.store');
-        
+
     Route::put('/employees/{employee}', [EmployeeController::class, 'update'])
         ->name('employees.update');
 
@@ -49,6 +50,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
         '/employees/{employee}/employment-details',
         [EmployeeController::class, 'saveEmploymentDetails']
     )->name('employees.employment-details.save');
+
+    // Save or update employee Government Benefits information.
+    Route::put(
+        '/employees/{employee}/government-benefits',
+        [EmployeeController::class, 'saveGovernmentBenefits']
+    )->name('employees.government-benefits.update');
+
+    // Save or update employee Compensation and Payroll information.
+    Route::put(
+        '/employees/{employee}/compensation',
+        [EmployeeController::class, 'saveCompensation']
+    )->name('employees.compensation.update');
+
 
     Route::middleware([EnsureAccountIsActive::class])->group(function () {
         Route::inertia('/configurations', 'configurations/Index')
@@ -173,6 +187,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::delete('/configurations/tax-statuses/{taxStatus}', [TaxStatusController::class, 'destroy'])
             ->name('configurations.tax-statuses.destroy');
+
+        // Salary Type Management
+        Route::get('/configurations/salary-types', [SalaryTypeController::class, 'index'])
+            ->name('configurations.salary-types.index');
+
+        Route::post('/configurations/salary-types', [SalaryTypeController::class, 'store'])
+            ->name('configurations.salary-types.store');
+
+        Route::put('/configurations/salary-types/{salaryType}', [SalaryTypeController::class, 'update'])
+            ->name('configurations.salary-types.update');
+
+        Route::delete('/configurations/salary-types/{salaryType}', [SalaryTypeController::class, 'destroy'])
+            ->name('configurations.salary-types.destroy');
     });
 });
 
