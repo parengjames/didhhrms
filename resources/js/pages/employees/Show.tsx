@@ -1,4 +1,4 @@
-import { Head, Link, useForm } from "@inertiajs/react";
+import { Head, Link, router, useForm } from "@inertiajs/react";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -131,6 +131,22 @@ interface EmployeeEmployment {
     compensations: EmployeeCompensation[];
 }
 
+// Define the structure of an employee's uploaded document.
+interface EmployeeFile {
+    id: number;
+    document_name: string;
+    category: string;
+    description: string | null;
+    original_name: string;
+    mime_type: string;
+    file_size: number;
+    created_at: string;
+    uploader: {
+        id: number;
+        name: string;
+    } | null;
+}
+
 interface Employee {
     id: number;
     employee_id: string;
@@ -155,6 +171,8 @@ interface Employee {
     employee_status_id: number | null;
     employee_status: EmploymentStatusOption | null;
     employments: EmployeeEmployment[];
+    // Store documents uploaded for this employee.
+    files: EmployeeFile[];
 
     government_ids: {
         id: number;
@@ -438,6 +456,82 @@ export default function Show({
             }));
     };
 
+    // Compare existing compensation and bank details with the updated form values.
+    const getChangedCompensationFields = () => {
+        const fields = [
+            {
+                label: "Salary Type",
+                previous: latestCompensation?.salary_type?.name ?? "",
+                updated:
+                    compensationOptions.salaryTypes.find(
+                        (type) =>
+                            type.id.toString() ===
+                            compensationForm.data.salary_type_id,
+                    )?.name ?? "",
+            },
+            {
+                label: "Basic Salary",
+                previous: latestCompensation?.basic_salary?.toString() ?? "",
+                updated: compensationForm.data.basic_salary,
+            },
+            {
+                label: "Tax Status",
+                previous: latestCompensation?.tax_status?.name ?? "",
+                updated:
+                    compensationOptions.taxStatuses.find(
+                        (status) =>
+                            status.id.toString() ===
+                            compensationForm.data.tax_status_id,
+                    )?.name ?? "",
+            },
+            {
+                label: "Rice Allowance",
+                previous: latestCompensation?.rice_allowance?.toString() ?? "",
+                updated: compensationForm.data.rice_allowance,
+            },
+            {
+                label: "Transportation Allowance",
+                previous:
+                    latestCompensation?.transpo_allowance?.toString() ?? "",
+                updated: compensationForm.data.transpo_allowance,
+            },
+            {
+                label: "Meal Allowance",
+                previous: latestCompensation?.meal_allowance?.toString() ?? "",
+                updated: compensationForm.data.meal_allowance,
+            },
+            {
+                label: "De minimis Allowance",
+                previous:
+                    latestCompensation?.de_minimis_allowance?.toString() ?? "",
+                updated: compensationForm.data.de_minimis_allowance,
+            },
+            {
+                label: "Bank Name",
+                previous: primaryBankAccount?.bank_name ?? "",
+                updated: compensationForm.data.bank_name,
+            },
+            {
+                label: "Bank Account Number",
+                previous: primaryBankAccount?.bank_account_number ?? "",
+                updated: compensationForm.data.bank_account_number,
+            },
+            {
+                label: "Bank Account Status",
+                previous: primaryBankAccount?.bank_account_status ?? "",
+                updated: compensationForm.data.bank_account_status,
+            },
+        ];
+
+        return fields
+            .filter((field) => field.previous.trim() !== field.updated.trim())
+            .map((field) => ({
+                ...field,
+                previous: field.previous || "Not provided",
+                updated: field.updated || "Not provided",
+            }));
+    };
+
     const [sameAsCurrentAddress, setSameAsCurrentAddress] = useState(
         currentAddress
             ? currentAddress.address_line === permanentAddress?.address_line &&
@@ -474,6 +568,15 @@ export default function Show({
             year: "numeric",
         });
     };
+
+    // Convert file size from bytes into a readable format.
+    const formatFileSize = (bytes: number): string => {
+        if (bytes < 1024) return `${bytes} B`;
+        if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+
+        return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+    };
+
     //format time in and time out
     const formatTime = (time: string | null | undefined) => {
         if (!time) return "—";
@@ -490,9 +593,9 @@ export default function Show({
         });
     };
 
-    // State to manage the active tab in the employment records section
+    // Manage the active tab in the employment records section.
     const [activeTab, setActiveTab] = useState<
-        "employment" | "compensation" | "government"
+        "employment" | "compensation" | "government" | "files"
     >("employment");
     // State to manage the visibility of the employment modal
     const [showEmploymentModal, setShowEmploymentModal] = useState(false);
@@ -513,6 +616,71 @@ export default function Show({
     const [showCompensationModal, setShowCompensationModal] = useState(false);
     const [showCompensationConfirmation, setShowCompensationConfirmation] =
         useState(false);
+
+    // Store the employee document search keyword.
+    const [fileSearch, setFileSearch] = useState("");
+
+    // Manage the employee document upload modal.
+    const [showFileUploadModal, setShowFileUploadModal] = useState(false);
+
+    // Store the employee document selected for deletion.
+    const [selectedFile, setSelectedFile] = useState<EmployeeFile | null>(null);
+
+    // Control the delete confirmation modal.
+    const [showFileDeleteModal, setShowFileDeleteModal] = useState(false);
+
+    // Store document details and the selected file.
+    const fileForm = useForm<{
+        document_name: string;
+        category: string;
+        description: string;
+        file: File | null;
+    }>({
+        document_name: "",
+        category: "",
+        description: "",
+        file: null,
+    });
+
+    // Define the available employee document categories.
+    const fileCategories = [
+        "Employment Contract",
+        "Valid IDs",
+        "Government Documents",
+        "Medical Records",
+        "Educational Records",
+        "Certificates",
+        "Others",
+    ];
+
+    // Filter employee documents using the search keyword.
+    const filteredFiles = (employee.files ?? []).filter((file) => {
+        const search = fileSearch.toLowerCase().trim();
+
+        if (!search) return true;
+
+        return [
+            file.document_name,
+            file.original_name,
+            file.category,
+            file.description ?? "",
+            file.uploader?.name ?? "",
+        ].some((value) => value.toLowerCase().includes(search));
+    });
+
+    // Permanently delete the selected employee document.
+    const deleteEmployeeFile = () => {
+        if (!selectedFile) return;
+
+        router.delete(`/employees/${employee.id}/files/${selectedFile.id}`, {
+            preserveScroll: true,
+            onSuccess: () => {
+                setShowFileDeleteModal(false);
+                setSelectedFile(null);
+            },
+        });
+    };
+
     // State to manage the visibility of the compensation modal
     const latestEmployment = employee.employments?.[0] ?? null;
 
@@ -1173,6 +1341,19 @@ export default function Show({
                             >
                                 Government Benefits
                             </button>
+
+                            {/* Files tab button */}
+                            <button
+                                type="button"
+                                onClick={() => setActiveTab("files")}
+                                className={`rounded-lg px-4 py-3 text-sm font-semibold transition-colors ${
+                                    activeTab === "files"
+                                        ? "bg-[#367c3c] text-white shadow-sm"
+                                        : "text-gray-600 hover:bg-gray-200 dark:text-gray-300 dark:hover:bg-[#303b32]"
+                                }`}
+                            >
+                                Files
+                            </button>
                         </div>
                     </div>
 
@@ -1616,8 +1797,404 @@ export default function Show({
                                 )}
                             </div>
                         )}
+
+                        {/* Display employee documents and uploaded file information. */}
+                        {activeTab === "files" && (
+                            <div>
+                                {/* Files heading, search field, and upload action. */}
+                                <div className="mb-6 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                                    <div className="shrink-0">
+                                        <h3 className="text-base font-semibold text-gray-900 dark:text-white">
+                                            Employee Files
+                                        </h3>
+                                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                            View and manage documents associated
+                                            with this employee.
+                                        </p>
+                                    </div>
+
+                                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center lg:flex-1 lg:justify-end">
+                                        <input
+                                            type="search"
+                                            value={fileSearch}
+                                            onChange={(e) =>
+                                                setFileSearch(e.target.value)
+                                            }
+                                            placeholder="Search employee files..."
+                                            className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm text-gray-900 outline-none transition focus:border-[#367c3c] focus:ring-2 focus:ring-[#367c3c]/20 dark:border-gray-600 dark:bg-[#202720] dark:text-white sm:w-64"
+                                        />
+
+                                        <button
+                                            type="button"
+                                            onClick={() =>
+                                                setShowFileUploadModal(true)
+                                            }
+                                            className="shrink-0 rounded-lg bg-[#367c3c] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#2d6832]"
+                                        >
+                                            + Upload Document
+                                        </button>
+                                    </div>
+                                </div>
+
+                                {/* Show uploaded documents or an empty state. */}
+                                {filteredFiles.length > 0 ? (
+                                    <div className="space-y-3">
+                                        {filteredFiles.map((file) => (
+                                            <div
+                                                key={file.id}
+                                                className="rounded-lg border border-gray-200 p-4 dark:border-gray-700"
+                                            >
+                                                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                                                    <div className="min-w-0">
+                                                        <h4 className="break-words text-sm font-semibold text-gray-900 dark:text-white">
+                                                            {file.document_name}
+                                                        </h4>
+
+                                                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                                            {file.original_name}
+                                                        </p>
+
+                                                        {file.description && (
+                                                            <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+                                                                {
+                                                                    file.description
+                                                                }
+                                                            </p>
+                                                        )}
+                                                    </div>
+
+                                                    <span className="w-fit shrink-0 rounded-full bg-[#E5F1E6] px-3 py-1 text-xs font-semibold text-[#367c3c] dark:bg-[#20382A] dark:text-green-400">
+                                                        {file.category}
+                                                    </span>
+                                                </div>
+
+                                                <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
+                                                    <span>
+                                                        Size:{" "}
+                                                        {formatFileSize(
+                                                            file.file_size,
+                                                        )}
+                                                    </span>
+
+                                                    <span>
+                                                        Uploaded:{" "}
+                                                        {formatDate(
+                                                            file.created_at,
+                                                        )}
+                                                    </span>
+
+                                                    <span>
+                                                        Uploaded by:{" "}
+                                                        {file.uploader?.name ||
+                                                            "Unknown"}
+                                                    </span>
+                                                </div>
+                                                {/* Employee document actions. */}
+                                                <div className="mt-4 flex flex-wrap gap-2 border-t border-gray-100 pt-3 dark:border-gray-700">
+                                                    {/* Open PDF and image documents in a new browser tab. */}
+                                                    {[
+                                                        "application/pdf",
+                                                        "image/jpeg",
+                                                        "image/png",
+                                                    ].includes(
+                                                        file.mime_type,
+                                                    ) && (
+                                                        <a
+                                                            href={`/employees/${employee.id}/files/${file.id}/view`}
+                                                            target="_blank"
+                                                            rel="noopener noreferrer"
+                                                            className="rounded-lg border border-[#367c3c] px-3 py-2 text-xs font-semibold text-[#367c3c] transition hover:bg-[#E5F1E6] dark:hover:bg-[#20382A]"
+                                                        >
+                                                            View
+                                                        </a>
+                                                    )}
+
+                                                    {/* Download the original employee document. */}
+                                                    <a
+                                                        href={`/employees/${employee.id}/files/${file.id}/download`}
+                                                        className="rounded-lg border border-gray-300 px-3 py-2 text-xs font-semibold text-gray-700 transition hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-[#263329]"
+                                                    >
+                                                        Download
+                                                    </a>
+
+                                                    {/* Request confirmation before deleting the document. */}
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setSelectedFile(
+                                                                file,
+                                                            );
+                                                            setShowFileDeleteModal(
+                                                                true,
+                                                            );
+                                                        }}
+                                                        className="rounded-lg border border-red-300 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
+                                                    >
+                                                        Delete
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                ) : (
+                                    <div className="rounded-lg border border-dashed border-gray-300 px-4 py-12 text-center dark:border-gray-700">
+                                        <h4 className="text-sm font-semibold text-gray-700 dark:text-gray-200">
+                                            {fileSearch.trim()
+                                                ? "No matching documents found"
+                                                : "No documents uploaded yet"}
+                                        </h4>
+
+                                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                            {fileSearch.trim()
+                                                ? "Try another search keyword."
+                                                : "Employee documents will appear here once uploaded."}
+                                        </p>
+                                    </div>
+                                )}
+                            </div>
+                        )}
                     </div>
                 </div>
+
+                {/* Upload a new employee document. */}
+                {showFileUploadModal && (
+                    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+                        <div className="w-full max-w-2xl overflow-hidden rounded-xl bg-white shadow-xl dark:bg-[#171b18]">
+                            {/* Upload modal header. */}
+                            <div className="flex items-center justify-between border-b border-gray-200 p-5 dark:border-gray-700">
+                                <div>
+                                    <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                                        Upload Employee Document
+                                    </h2>
+                                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                        Employee ID: {employee.employee_id}
+                                    </p>
+                                </div>
+
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowFileUploadModal(false);
+                                        fileForm.reset();
+                                        fileForm.clearErrors();
+                                    }}
+                                    className="text-xl text-gray-500 hover:text-gray-800 dark:hover:text-white"
+                                >
+                                    ×
+                                </button>
+                            </div>
+
+                            {/* Document upload form. */}
+                            <form
+                                onSubmit={(e) => {
+                                    e.preventDefault();
+
+                                    fileForm.post(
+                                        `/employees/${employee.id}/files`,
+                                        {
+                                            forceFormData: true,
+                                            preserveScroll: true,
+                                            onSuccess: () => {
+                                                setShowFileUploadModal(false);
+                                                fileForm.reset();
+                                            },
+                                        },
+                                    );
+                                }}
+                            >
+                                <div className="max-h-[70vh] space-y-5 overflow-y-auto p-6">
+                                    {/* Document name field. */}
+                                    <div>
+                                        <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                            Document Name *
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={fileForm.data.document_name}
+                                            onChange={(e) =>
+                                                fileForm.setData(
+                                                    "document_name",
+                                                    e.target.value,
+                                                )
+                                            }
+                                            placeholder="e.g. Employment Contract"
+                                            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-[#367c3c] focus:outline-none focus:ring-2 focus:ring-[#367c3c]/20 dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                        />
+                                        {fileForm.errors.document_name && (
+                                            <p className="mt-1 text-xs text-red-600">
+                                                {fileForm.errors.document_name}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {/* Document category field. */}
+                                    <div>
+                                        <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                            Category *
+                                        </label>
+                                        <select
+                                            value={fileForm.data.category}
+                                            onChange={(e) =>
+                                                fileForm.setData(
+                                                    "category",
+                                                    e.target.value,
+                                                )
+                                            }
+                                            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-[#367c3c] focus:outline-none focus:ring-2 focus:ring-[#367c3c]/20 dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                        >
+                                            <option value="">
+                                                Select document category
+                                            </option>
+                                            {fileCategories.map((category) => (
+                                                <option
+                                                    key={category}
+                                                    value={category}
+                                                >
+                                                    {category}
+                                                </option>
+                                            ))}
+                                        </select>
+                                        {fileForm.errors.category && (
+                                            <p className="mt-1 text-xs text-red-600">
+                                                {fileForm.errors.category}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {/* Optional document description. */}
+                                    <div>
+                                        <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                            Description (Optional)
+                                        </label>
+                                        <textarea
+                                            value={fileForm.data.description}
+                                            onChange={(e) =>
+                                                fileForm.setData(
+                                                    "description",
+                                                    e.target.value,
+                                                )
+                                            }
+                                            rows={3}
+                                            placeholder="Add a short description..."
+                                            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-[#367c3c] focus:outline-none focus:ring-2 focus:ring-[#367c3c]/20 dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                        />
+                                        {fileForm.errors.description && (
+                                            <p className="mt-1 text-xs text-red-600">
+                                                {fileForm.errors.description}
+                                            </p>
+                                        )}
+                                    </div>
+
+                                    {/* Document file selection. */}
+                                    <div>
+                                        <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                            Select File *
+                                        </label>
+                                        <input
+                                            type="file"
+                                            accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.txt,.rtf,.jpg,.jpeg,.png"
+                                            onChange={(e) =>
+                                                fileForm.setData(
+                                                    "file",
+                                                    e.target.files?.[0] ?? null,
+                                                )
+                                            }
+                                            className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-[#E5F1E6] file:px-3 file:py-1 file:text-sm file:font-semibold file:text-[#367c3c] dark:border-gray-600 dark:bg-[#202720] dark:text-gray-300"
+                                        />
+                                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                            Accepted: PDF, Word, Excel,
+                                            PowerPoint, text files, and images.
+                                            Maximum size: 10 MB.
+                                        </p>
+                                        {fileForm.errors.file && (
+                                            <p className="mt-1 text-xs text-red-600">
+                                                {fileForm.errors.file}
+                                            </p>
+                                        )}
+                                    </div>
+                                </div>
+
+                                {/* Upload modal actions. */}
+                                <div className="flex flex-col-reverse justify-end gap-3 border-t border-gray-200 p-5 sm:flex-row dark:border-gray-700">
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            setShowFileUploadModal(false);
+                                            fileForm.reset();
+                                            fileForm.clearErrors();
+                                        }}
+                                        disabled={fileForm.processing}
+                                        className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 transition hover:bg-gray-100 disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-[#263329]"
+                                    >
+                                        Cancel
+                                    </button>
+
+                                    <button
+                                        type="submit"
+                                        disabled={fileForm.processing}
+                                        className="rounded-lg bg-[#367c3c] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#2d6832] disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                        {fileForm.processing
+                                            ? "Uploading..."
+                                            : "Upload Document"}
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                )}
+
+                {/* Confirm permanent deletion of an employee document. */}
+                {showFileDeleteModal && selectedFile && (
+                    <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4">
+                        <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-[#171b18]">
+                            <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                                Delete Employee Document?
+                            </h2>
+
+                            <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">
+                                Are you sure you want to permanently delete this
+                                document?
+                            </p>
+
+                            <div className="mt-4 rounded-lg bg-gray-50 p-3 dark:bg-[#202720]">
+                                <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                                    {selectedFile.document_name}
+                                </p>
+                                <p className="mt-1 break-all text-xs text-gray-500 dark:text-gray-400">
+                                    {selectedFile.original_name}
+                                </p>
+                            </div>
+
+                            <p className="mt-3 text-xs text-red-600 dark:text-red-400">
+                                This action cannot be undone. The uploaded file
+                                will also be permanently removed.
+                            </p>
+
+                            {/* Delete confirmation actions. */}
+                            <div className="mt-6 flex justify-end gap-3">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowFileDeleteModal(false);
+                                        setSelectedFile(null);
+                                    }}
+                                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-[#263329]"
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="button"
+                                    onClick={deleteEmployeeFile}
+                                    className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-red-700"
+                                >
+                                    Delete Permanently
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
 
                 {showPersonalModal && (
                     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
@@ -3324,6 +3901,464 @@ export default function Show({
                                 </button>
                             </div>
                         </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Compensation and Payroll Add/Update Modal */}
+            {showCompensationModal && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div className="w-full max-w-4xl overflow-hidden rounded-xl bg-white shadow-xl dark:bg-[#171b18]">
+                        {/* Compensation Modal Header */}
+                        <div className="flex items-center justify-between border-b border-gray-200 p-5 dark:border-gray-700">
+                            <div>
+                                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                                    {latestCompensation || primaryBankAccount
+                                        ? "Update Compensation & Payroll Details"
+                                        : "Add Compensation & Payroll Details"}
+                                </h2>
+                                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                    Employee ID: {employee.employee_id}
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => setShowCompensationModal(false)}
+                                className="text-xl text-gray-500 hover:text-gray-800 dark:hover:text-white"
+                            >
+                                ×
+                            </button>
+                        </div>
+
+                        <form onSubmit={submitCompensation}>
+                            <div className="max-h-[70vh] space-y-6 overflow-y-auto p-6">
+                                {/* Salary Information Fields */}
+                                <section>
+                                    <h3 className="mb-4 border-b border-gray-200 pb-2 font-semibold text-[#367c3c] dark:border-gray-700">
+                                        Salary Information
+                                    </h3>
+
+                                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                                        <div>
+                                            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                Salary Type
+                                            </label>
+                                            <select
+                                                value={
+                                                    compensationForm.data
+                                                        .salary_type_id
+                                                }
+                                                onChange={(e) =>
+                                                    compensationForm.setData(
+                                                        "salary_type_id",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                            >
+                                                <option value="">
+                                                    Select Salary Type
+                                                </option>
+                                                {compensationOptions.salaryTypes.map(
+                                                    (type) => (
+                                                        <option
+                                                            key={type.id}
+                                                            value={type.id}
+                                                        >
+                                                            {type.name}
+                                                        </option>
+                                                    ),
+                                                )}
+                                            </select>
+                                            {compensationForm.errors
+                                                .salary_type_id && (
+                                                <p className="mt-1 text-xs text-red-500">
+                                                    {
+                                                        compensationForm.errors
+                                                            .salary_type_id
+                                                    }
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                Basic Salary
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                step="0.01"
+                                                value={
+                                                    compensationForm.data
+                                                        .basic_salary
+                                                }
+                                                onChange={(e) =>
+                                                    compensationForm.setData(
+                                                        "basic_salary",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Enter Basic Salary"
+                                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                            />
+                                            {compensationForm.errors
+                                                .basic_salary && (
+                                                <p className="mt-1 text-xs text-red-500">
+                                                    {
+                                                        compensationForm.errors
+                                                            .basic_salary
+                                                    }
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                Tax Status
+                                            </label>
+                                            <select
+                                                value={
+                                                    compensationForm.data
+                                                        .tax_status_id
+                                                }
+                                                onChange={(e) =>
+                                                    compensationForm.setData(
+                                                        "tax_status_id",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                            >
+                                                <option value="">
+                                                    Select Tax Status
+                                                </option>
+                                                {compensationOptions.taxStatuses.map(
+                                                    (status) => (
+                                                        <option
+                                                            key={status.id}
+                                                            value={status.id}
+                                                        >
+                                                            {status.name}
+                                                        </option>
+                                                    ),
+                                                )}
+                                            </select>
+                                            {compensationForm.errors
+                                                .tax_status_id && (
+                                                <p className="mt-1 text-xs text-red-500">
+                                                    {
+                                                        compensationForm.errors
+                                                            .tax_status_id
+                                                    }
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                </section>
+
+                                {/* Fixed Allowance Fields */}
+                                <section>
+                                    <h3 className="mb-4 border-b border-gray-200 pb-2 font-semibold text-[#367c3c] dark:border-gray-700">
+                                        Allowances
+                                    </h3>
+
+                                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                                        {(
+                                            [
+                                                [
+                                                    "rice_allowance",
+                                                    "Rice Allowance",
+                                                ],
+                                                [
+                                                    "transpo_allowance",
+                                                    "Transportation Allowance",
+                                                ],
+                                                [
+                                                    "meal_allowance",
+                                                    "Meal Allowance",
+                                                ],
+                                                [
+                                                    "de_minimis_allowance",
+                                                    "De minimis Allowance",
+                                                ],
+                                            ] as const
+                                        ).map(([field, label]) => (
+                                            <div key={field}>
+                                                <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                    {label}
+                                                </label>
+                                                <input
+                                                    type="number"
+                                                    min="0"
+                                                    step="0.01"
+                                                    value={
+                                                        compensationForm.data[
+                                                            field
+                                                        ]
+                                                    }
+                                                    onChange={(e) =>
+                                                        compensationForm.setData(
+                                                            field,
+                                                            e.target.value,
+                                                        )
+                                                    }
+                                                    placeholder={`Enter ${label}`}
+                                                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                                />
+                                                {compensationForm.errors[
+                                                    field
+                                                ] && (
+                                                    <p className="mt-1 text-xs text-red-500">
+                                                        {
+                                                            compensationForm
+                                                                .errors[field]
+                                                        }
+                                                    </p>
+                                                )}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </section>
+
+                                {/* Bank Account Fields */}
+                                <section>
+                                    <h3 className="mb-4 border-b border-gray-200 pb-2 font-semibold text-[#367c3c] dark:border-gray-700">
+                                        Bank Account Details
+                                    </h3>
+
+                                    <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                                        <div>
+                                            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                Bank Name
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={
+                                                    compensationForm.data
+                                                        .bank_name
+                                                }
+                                                onChange={(e) =>
+                                                    compensationForm.setData(
+                                                        "bank_name",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Enter Bank Name"
+                                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                            />
+                                            {compensationForm.errors
+                                                .bank_name && (
+                                                <p className="mt-1 text-xs text-red-500">
+                                                    {
+                                                        compensationForm.errors
+                                                            .bank_name
+                                                    }
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                Bank Account Number
+                                            </label>
+                                            <input
+                                                type="text"
+                                                value={
+                                                    compensationForm.data
+                                                        .bank_account_number
+                                                }
+                                                onChange={(e) =>
+                                                    compensationForm.setData(
+                                                        "bank_account_number",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                placeholder="Enter Bank Account Number"
+                                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                            />
+                                            {compensationForm.errors
+                                                .bank_account_number && (
+                                                <p className="mt-1 text-xs text-red-500">
+                                                    {
+                                                        compensationForm.errors
+                                                            .bank_account_number
+                                                    }
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div>
+                                            <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                                Bank Account Status
+                                            </label>
+                                            <select
+                                                value={
+                                                    compensationForm.data
+                                                        .bank_account_status
+                                                }
+                                                onChange={(e) =>
+                                                    compensationForm.setData(
+                                                        "bank_account_status",
+                                                        e.target.value,
+                                                    )
+                                                }
+                                                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                            >
+                                                <option value="active">
+                                                    Active
+                                                </option>
+                                                <option value="inactive">
+                                                    Inactive
+                                                </option>
+                                            </select>
+                                            {compensationForm.errors
+                                                .bank_account_status && (
+                                                <p className="mt-1 text-xs text-red-500">
+                                                    {
+                                                        compensationForm.errors
+                                                            .bank_account_status
+                                                    }
+                                                </p>
+                                            )}
+                                        </div>
+                                    </div>
+                                </section>
+
+                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                    All fields are optional. Enter only the
+                                    information available for this employee.
+                                </p>
+                            </div>
+
+                            {/* Compensation Modal Actions */}
+                            <div className="flex justify-end gap-3 border-t border-gray-200 p-5 dark:border-gray-700">
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setShowCompensationModal(false)
+                                    }
+                                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300"
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    disabled={compensationForm.processing}
+                                    className="rounded-lg bg-[#367c3c] px-5 py-2 text-sm font-semibold text-white hover:bg-[#2d6832] disabled:opacity-50"
+                                >
+                                    {compensationForm.processing
+                                        ? "Saving..."
+                                        : latestCompensation ||
+                                            primaryBankAccount
+                                          ? "Review Changes"
+                                          : "Save Details"}
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            )}
+
+            {/* Compensation and Payroll Confirmation Preview Modal */}
+            {showCompensationConfirmation && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+                    <div className="w-full max-w-3xl overflow-hidden rounded-xl bg-white shadow-xl dark:bg-gray-900">
+                        {/* Compensation Confirmation Header */}
+                        <div className="border-b border-gray-200 p-5 dark:border-gray-700">
+                            <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                                Confirm Compensation & Payroll Update
+                            </h2>
+                            <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                Please review the changes before saving.
+                            </p>
+                        </div>
+
+                        {/* Compensation Changes Table */}
+                        <div className="max-h-[60vh] overflow-y-auto p-5">
+                            {getChangedCompensationFields().length > 0 ? (
+                                <div className="overflow-x-auto">
+                                    <table className="w-full text-sm">
+                                        <thead>
+                                            <tr className="border-b border-gray-200 text-left dark:border-gray-700">
+                                                <th className="px-3 py-3 font-semibold text-gray-700 dark:text-gray-300">
+                                                    Field
+                                                </th>
+                                                <th className="px-3 py-3 font-semibold text-gray-700 dark:text-gray-300">
+                                                    Previous Value
+                                                </th>
+                                                <th className="px-2 py-3"></th>
+                                                <th className="px-3 py-3 font-semibold text-gray-700 dark:text-gray-300">
+                                                    New Value
+                                                </th>
+                                            </tr>
+                                        </thead>
+
+                                        <tbody>
+                                            {getChangedCompensationFields().map(
+                                                (change, index) => (
+                                                    <tr
+                                                        key={index}
+                                                        className="border-b border-gray-100 dark:border-gray-800"
+                                                    >
+                                                        <td className="px-3 py-3 font-medium text-gray-900 dark:text-white">
+                                                            {change.label}
+                                                        </td>
+
+                                                        <td className="px-3 py-3 text-gray-500 dark:text-gray-400">
+                                                            {change.previous}
+                                                        </td>
+
+                                                        <td className="px-2 py-3 text-center">
+                                                            <span className="font-bold text-[#367c3c]">
+                                                                →
+                                                            </span>
+                                                        </td>
+
+                                                        <td className="px-3 py-3 font-medium text-[#367c3c]">
+                                                            {change.updated}
+                                                        </td>
+                                                    </tr>
+                                                ),
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            ) : (
+                                <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                                    No changes detected.
+                                </p>
+                            )}
+                        </div>
+
+                        {/* Compensation Confirmation Actions */}
+                        <div className="flex flex-col-reverse justify-end gap-3 border-t border-gray-200 p-5 sm:flex-row">
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setShowCompensationConfirmation(false)
+                                }
+                                className="rounded-lg border border-gray-300 px-5 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800"
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                type="button"
+                                onClick={confirmCompensationUpdate}
+                                disabled={
+                                    getChangedCompensationFields().length ===
+                                        0 || compensationForm.processing
+                                }
+                                className="rounded-lg bg-[#367c3c] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2b6330] disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                {compensationForm.processing
+                                    ? "Saving..."
+                                    : "Confirm & Save"}
+                            </button>
+                        </div>
                     </div>
                 </div>
             )}

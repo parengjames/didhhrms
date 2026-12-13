@@ -83,4 +83,9 @@ class Employee extends Model
     {
         return $this->hasMany(EmployeeEmergencyContact::class);
     }
+    // Retrieve all documents uploaded for this employee.
+    public function files(): HasMany
+    {
+        return $this->hasMany(EmployeeFile::class);
+    }
 }

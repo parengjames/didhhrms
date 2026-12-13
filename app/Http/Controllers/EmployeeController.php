@@ -339,6 +339,7 @@ class EmployeeController extends Controller
             'employeeStatus',
             'governmentIds',
             'bankAccounts',
+            'files.uploader',
 
             'employments' => function ($query) {
                 $query->orderByDesc('id')->with([
@@ -632,8 +633,8 @@ class EmployeeController extends Controller
         // Validate compensation and bank account information.
         $validated = $request->validate([
             'salary_type_id' => ['nullable', 'exists:salary_types,id'],
-            // Use zero when Basic Salary is left blank because the database requires a value.
-            'basic_salary' => $validated['basic_salary'] ?? 0,
+            // Validate Basic Salary as an optional numeric value.
+            'basic_salary' => ['nullable', 'numeric', 'min:0'],
             'tax_status_id' => ['nullable', 'exists:tax_statuses,id'],
             'rice_allowance' => ['nullable', 'numeric', 'min:0'],
             'transpo_allowance' => ['nullable', 'numeric', 'min:0'],

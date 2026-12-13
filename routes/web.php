@@ -13,6 +13,7 @@ use App\Http\Controllers\EmploymentStatusController;
 use App\Http\Controllers\EmployeeStatusController;
 use App\Http\Controllers\TaxStatusController;
 use App\Http\Controllers\SalaryTypeController;
+use App\Http\Controllers\EmployeeFileController;
 
 Route::inertia('/', 'welcome')->name('home');
 
@@ -62,6 +63,28 @@ Route::middleware(['auth', 'verified'])->group(function () {
         '/employees/{employee}/compensation',
         [EmployeeController::class, 'saveCompensation']
     )->name('employees.compensation.update');
+
+    // Employee Files routes.
+    Route::post(
+        '/employees/{employee}/files',
+        [EmployeeFileController::class, 'store']
+    )->name('employees.files.store');
+
+    // Open an employee document in the browser.
+    Route::get(
+        '/employees/{employee}/files/{employeeFile}/view',
+        [EmployeeFileController::class, 'view']
+    )->name('employees.files.view');
+
+    Route::get(
+        '/employees/{employee}/files/{employeeFile}/download',
+        [EmployeeFileController::class, 'download']
+    )->name('employees.files.download');
+
+    Route::delete(
+        '/employees/{employee}/files/{employeeFile}',
+        [EmployeeFileController::class, 'destroy']
+    )->name('employees.files.destroy');
 
 
     Route::middleware([EnsureAccountIsActive::class])->group(function () {
