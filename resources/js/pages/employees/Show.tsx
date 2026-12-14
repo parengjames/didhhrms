@@ -216,11 +216,11 @@ export default function Show({
         .join(" ");
 
     const currentAddress = employee.addresses.find(
-        (address) => address.address_type === "current",
+        (address) => address.address_type === "current"
     );
 
     const permanentAddress = employee.addresses.find(
-        (address) => address.address_type === "permanent",
+        (address) => address.address_type === "permanent"
     );
 
     // calculate the date
@@ -326,8 +326,7 @@ export default function Show({
         Object.entries(personalFieldLabels).forEach(([field, label]) => {
             const previous = originalValues[field] ?? "";
             const updated = String(
-                personalForm.data[field as keyof typeof personalForm.data] ??
-                    "",
+                personalForm.data[field as keyof typeof personalForm.data] ?? ""
             );
 
             if (previous !== updated) {
@@ -351,13 +350,13 @@ export default function Show({
 
         emergencyContactFields.forEach(({ key, label }) => {
             const previous = String(
-                emergencyContact?.[key as keyof EmployeeEmergencyContact] ?? "",
+                emergencyContact?.[key as keyof EmployeeEmergencyContact] ?? ""
             );
 
             const updated = String(
                 personalForm.data.emergency_contact[
                     key as keyof typeof personalForm.data.emergency_contact
-                ] ?? "",
+                ] ?? ""
             );
 
             if (previous !== updated) {
@@ -381,12 +380,12 @@ export default function Show({
 
         addressFields.forEach(({ key, label }) => {
             const previous = String(
-                currentAddress?.[key as keyof typeof currentAddress] ?? "",
+                currentAddress?.[key as keyof typeof currentAddress] ?? ""
             );
             const updated = String(
                 personalForm.data.current_address[
                     key as keyof typeof personalForm.data.current_address
-                ] ?? "",
+                ] ?? ""
             );
 
             if (previous !== updated) {
@@ -402,12 +401,12 @@ export default function Show({
         // Permanent Address comparisons
         addressFields.forEach(({ key, label }) => {
             const previous = String(
-                permanentAddress?.[key as keyof typeof permanentAddress] ?? "",
+                permanentAddress?.[key as keyof typeof permanentAddress] ?? ""
             );
             const updated = String(
                 personalForm.data.permanent_address[
                     key as keyof typeof personalForm.data.permanent_address
-                ] ?? "",
+                ] ?? ""
             );
 
             if (previous !== updated) {
@@ -419,6 +418,18 @@ export default function Show({
                 });
             }
         });
+
+        // Detect a newly selected employee profile picture.
+        if (personalForm.data.picture instanceof File) {
+            changes.push({
+                field: "picture",
+                label: "Profile Picture",
+                previous: employee.picture
+                    ? "Current profile picture"
+                    : "No profile picture",
+                updated: personalForm.data.picture.name,
+            });
+        }
 
         return changes;
     };
@@ -466,7 +477,7 @@ export default function Show({
                     compensationOptions.salaryTypes.find(
                         (type) =>
                             type.id.toString() ===
-                            compensationForm.data.salary_type_id,
+                            compensationForm.data.salary_type_id
                     )?.name ?? "",
             },
             {
@@ -481,7 +492,7 @@ export default function Show({
                     compensationOptions.taxStatuses.find(
                         (status) =>
                             status.id.toString() ===
-                            compensationForm.data.tax_status_id,
+                            compensationForm.data.tax_status_id
                     )?.name ?? "",
             },
             {
@@ -540,7 +551,7 @@ export default function Show({
                       permanentAddress?.city_municipality &&
                   currentAddress.province === permanentAddress?.province &&
                   currentAddress.postal_code === permanentAddress?.postal_code
-            : false,
+            : false
     );
 
     const formatAddress = (address?: EmployeeAddress) => {
@@ -692,7 +703,7 @@ export default function Show({
     // Find the current assignment (the one with effective_to as null) from the latest employment
     const currentAssignment =
         latestEmployment?.assignments?.find(
-            (assignment) => assignment.effective_to === null,
+            (assignment) => assignment.effective_to === null
         ) ?? null;
 
     const { data, setData, post, processing, errors, reset } = useForm({
@@ -801,7 +812,7 @@ export default function Show({
         e.preventDefault();
 
         const hasExistingRecord = Boolean(
-            latestCompensation || primaryBankAccount,
+            latestCompensation || primaryBankAccount
         );
 
         if (hasExistingRecord) {
@@ -857,11 +868,11 @@ export default function Show({
     };
     // Find the selected employment status, position, department, division, job level, and shift schedule based on the current form data
     const selectedShiftSchedule = employmentOptions.shiftSchedules.find(
-        (schedule) => schedule.id.toString() === data.shift_schedule_id,
+        (schedule) => schedule.id.toString() === data.shift_schedule_id
     );
     // Filter the available divisions based on the selected department
     const availableDivisions = employmentOptions.divisions.filter(
-        (division) => division.department_id.toString() === data.department_id,
+        (division) => division.department_id.toString() === data.department_id
     );
     //This compares the saved employment information against the values currently entered in the form.
     const getChangedEmploymentFields = () => {
@@ -884,7 +895,7 @@ export default function Show({
                 | "name"
                 | "position_name"
                 | "department_name"
-                | "division_name",
+                | "division_name"
         ) => {
             return (
                 options.find((option) => option.id.toString() === id)?.[
@@ -900,7 +911,7 @@ export default function Show({
                 updated: getOptionName(
                     employmentOptions.employeeStatuses,
                     data.employee_status_id,
-                    "name",
+                    "name"
                 ),
             },
             {
@@ -909,7 +920,7 @@ export default function Show({
                 updated: getOptionName(
                     employmentOptions.employmentStatuses,
                     data.employment_status_id,
-                    "name",
+                    "name"
                 ),
             },
             {
@@ -936,7 +947,7 @@ export default function Show({
                 updated: getOptionName(
                     employmentOptions.positions,
                     data.position_id,
-                    "position_name",
+                    "position_name"
                 ),
             },
             {
@@ -945,7 +956,7 @@ export default function Show({
                 updated: getOptionName(
                     employmentOptions.departments,
                     data.department_id,
-                    "department_name",
+                    "department_name"
                 ),
             },
             {
@@ -954,7 +965,7 @@ export default function Show({
                 updated: getOptionName(
                     employmentOptions.divisions,
                     data.division_id,
-                    "division_name",
+                    "division_name"
                 ),
             },
             {
@@ -963,7 +974,7 @@ export default function Show({
                 updated: getOptionName(
                     employmentOptions.jobLevels,
                     data.job_level_id,
-                    "name",
+                    "name"
                 ),
             },
             {
@@ -982,7 +993,7 @@ export default function Show({
                 updated: getOptionName(
                     employmentOptions.shiftSchedules,
                     data.shift_schedule_id,
-                    "name",
+                    "name"
                 ),
             },
         ];
@@ -1047,7 +1058,7 @@ export default function Show({
                                     onChange={(e) =>
                                         searchForm.setData(
                                             "employee_id",
-                                            e.target.value,
+                                            e.target.value
                                         )
                                     }
                                     placeholder="Search Employee ID..."
@@ -1412,7 +1423,7 @@ export default function Show({
                                             </p>
                                             <p className={valueClass}>
                                                 {formatDate(
-                                                    latestEmployment.date_hired,
+                                                    latestEmployment.date_hired
                                                 )}
                                             </p>
                                         </div>
@@ -1473,7 +1484,7 @@ export default function Show({
                                             </p>
                                             <p className={valueClass}>
                                                 {formatDate(
-                                                    latestEmployment.date_regularization,
+                                                    latestEmployment.date_regularization
                                                 )}
                                             </p>
                                         </div>
@@ -1484,7 +1495,7 @@ export default function Show({
                                             </p>
                                             <p className={valueClass}>
                                                 {formatDate(
-                                                    latestEmployment.separation_date,
+                                                    latestEmployment.separation_date
                                                 )}
                                             </p>
                                         </div>
@@ -1522,13 +1533,13 @@ export default function Show({
                                                                     {formatTime(
                                                                         currentAssignment
                                                                             .shift_schedule
-                                                                            .start_time,
+                                                                            .start_time
                                                                     )}
                                                                     {" - "}
                                                                     {formatTime(
                                                                         currentAssignment
                                                                             .shift_schedule
-                                                                            .end_time,
+                                                                            .end_time
                                                                     )}
                                                                     )
                                                                 </span>
@@ -1602,7 +1613,14 @@ export default function Show({
                                                         value:
                                                             latestCompensation?.basic_salary !=
                                                             null
-                                                                ? `₱${Number(latestCompensation.basic_salary).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`
+                                                                ? `₱${Number(
+                                                                      latestCompensation.basic_salary
+                                                                  ).toLocaleString(
+                                                                      "en-PH",
+                                                                      {
+                                                                          minimumFractionDigits: 2,
+                                                                      }
+                                                                  )}`
                                                                 : null,
                                                     },
                                                     {
@@ -1615,7 +1633,14 @@ export default function Show({
                                                         value:
                                                             latestCompensation?.rice_allowance !=
                                                             null
-                                                                ? `₱${Number(latestCompensation.rice_allowance).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`
+                                                                ? `₱${Number(
+                                                                      latestCompensation.rice_allowance
+                                                                  ).toLocaleString(
+                                                                      "en-PH",
+                                                                      {
+                                                                          minimumFractionDigits: 2,
+                                                                      }
+                                                                  )}`
                                                                 : null,
                                                     },
                                                     {
@@ -1623,7 +1648,14 @@ export default function Show({
                                                         value:
                                                             latestCompensation?.transpo_allowance !=
                                                             null
-                                                                ? `₱${Number(latestCompensation.transpo_allowance).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`
+                                                                ? `₱${Number(
+                                                                      latestCompensation.transpo_allowance
+                                                                  ).toLocaleString(
+                                                                      "en-PH",
+                                                                      {
+                                                                          minimumFractionDigits: 2,
+                                                                      }
+                                                                  )}`
                                                                 : null,
                                                     },
                                                     {
@@ -1631,7 +1663,14 @@ export default function Show({
                                                         value:
                                                             latestCompensation?.meal_allowance !=
                                                             null
-                                                                ? `₱${Number(latestCompensation.meal_allowance).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`
+                                                                ? `₱${Number(
+                                                                      latestCompensation.meal_allowance
+                                                                  ).toLocaleString(
+                                                                      "en-PH",
+                                                                      {
+                                                                          minimumFractionDigits: 2,
+                                                                      }
+                                                                  )}`
                                                                 : null,
                                                     },
                                                     {
@@ -1639,7 +1678,14 @@ export default function Show({
                                                         value:
                                                             latestCompensation?.de_minimis_allowance !=
                                                             null
-                                                                ? `₱${Number(latestCompensation.de_minimis_allowance).toLocaleString("en-PH", { minimumFractionDigits: 2 })}`
+                                                                ? `₱${Number(
+                                                                      latestCompensation.de_minimis_allowance
+                                                                  ).toLocaleString(
+                                                                      "en-PH",
+                                                                      {
+                                                                          minimumFractionDigits: 2,
+                                                                      }
+                                                                  )}`
                                                                 : null,
                                                     },
                                                 ].map((item) => (
@@ -1687,7 +1733,7 @@ export default function Show({
                                                                   .charAt(0)
                                                                   .toUpperCase() +
                                                               primaryBankAccount.bank_account_status.slice(
-                                                                  1,
+                                                                  1
                                                               )
                                                             : null,
                                                     },
@@ -1872,14 +1918,14 @@ export default function Show({
                                                     <span>
                                                         Size:{" "}
                                                         {formatFileSize(
-                                                            file.file_size,
+                                                            file.file_size
                                                         )}
                                                     </span>
 
                                                     <span>
                                                         Uploaded:{" "}
                                                         {formatDate(
-                                                            file.created_at,
+                                                            file.created_at
                                                         )}
                                                     </span>
 
@@ -1897,7 +1943,7 @@ export default function Show({
                                                         "image/jpeg",
                                                         "image/png",
                                                     ].includes(
-                                                        file.mime_type,
+                                                        file.mime_type
                                                     ) && (
                                                         <a
                                                             href={`/employees/${employee.id}/files/${file.id}/view`}
@@ -1922,10 +1968,10 @@ export default function Show({
                                                         type="button"
                                                         onClick={() => {
                                                             setSelectedFile(
-                                                                file,
+                                                                file
                                                             );
                                                             setShowFileDeleteModal(
-                                                                true,
+                                                                true
                                                             );
                                                         }}
                                                         className="rounded-lg border border-red-300 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50 dark:border-red-900 dark:text-red-400 dark:hover:bg-red-950/30"
@@ -1998,7 +2044,7 @@ export default function Show({
                                                 setShowFileUploadModal(false);
                                                 fileForm.reset();
                                             },
-                                        },
+                                        }
                                     );
                                 }}
                             >
@@ -2014,7 +2060,7 @@ export default function Show({
                                             onChange={(e) =>
                                                 fileForm.setData(
                                                     "document_name",
-                                                    e.target.value,
+                                                    e.target.value
                                                 )
                                             }
                                             placeholder="e.g. Employment Contract"
@@ -2037,7 +2083,7 @@ export default function Show({
                                             onChange={(e) =>
                                                 fileForm.setData(
                                                     "category",
-                                                    e.target.value,
+                                                    e.target.value
                                                 )
                                             }
                                             className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-[#367c3c] focus:outline-none focus:ring-2 focus:ring-[#367c3c]/20 dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2071,7 +2117,7 @@ export default function Show({
                                             onChange={(e) =>
                                                 fileForm.setData(
                                                     "description",
-                                                    e.target.value,
+                                                    e.target.value
                                                 )
                                             }
                                             rows={3}
@@ -2096,7 +2142,7 @@ export default function Show({
                                             onChange={(e) =>
                                                 fileForm.setData(
                                                     "file",
-                                                    e.target.files?.[0] ?? null,
+                                                    e.target.files?.[0] ?? null
                                                 )
                                             }
                                             className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-[#E5F1E6] file:px-3 file:py-1 file:text-sm file:font-semibold file:text-[#367c3c] dark:border-gray-600 dark:bg-[#202720] dark:text-gray-300"
@@ -2241,7 +2287,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "first_name",
-                                                            e.target.value,
+                                                            e.target.value
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2269,7 +2315,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "middle_name",
-                                                            e.target.value,
+                                                            e.target.value
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2288,7 +2334,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "last_name",
-                                                            e.target.value,
+                                                            e.target.value
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2315,7 +2361,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "gender_id",
-                                                            e.target.value,
+                                                            e.target.value
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2333,7 +2379,7 @@ export default function Show({
                                                             >
                                                                 {option.name}
                                                             </option>
-                                                        ),
+                                                        )
                                                     )}
                                                 </select>
                                                 {personalForm.errors
@@ -2358,7 +2404,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "civil_status_id",
-                                                            e.target.value,
+                                                            e.target.value
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2376,7 +2422,7 @@ export default function Show({
                                                             >
                                                                 {option.name}
                                                             </option>
-                                                        ),
+                                                        )
                                                     )}
                                                 </select>
                                                 {personalForm.errors
@@ -2401,7 +2447,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "nationality_id",
-                                                            e.target.value,
+                                                            e.target.value
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2419,7 +2465,7 @@ export default function Show({
                                                             >
                                                                 {option.name}
                                                             </option>
-                                                        ),
+                                                        )
                                                     )}
                                                 </select>
                                                 {personalForm.errors
@@ -2446,7 +2492,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "religion",
-                                                            e.target.value,
+                                                            e.target.value
                                                         )
                                                     }
                                                     placeholder="Enter religion"
@@ -2466,7 +2512,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "date_of_birth",
-                                                            e.target.value,
+                                                            e.target.value
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2494,7 +2540,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "place_of_birth",
-                                                            e.target.value,
+                                                            e.target.value
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2523,7 +2569,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "contact_number",
-                                                            e.target.value,
+                                                            e.target.value
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2551,7 +2597,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         personalForm.setData(
                                                             "email",
-                                                            e.target.value,
+                                                            e.target.value
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2604,7 +2650,7 @@ export default function Show({
                                                                     name: e
                                                                         .target
                                                                         .value,
-                                                                },
+                                                                }
                                                             )
                                                         }
                                                         placeholder="Enter contact person's name"
@@ -2632,7 +2678,7 @@ export default function Show({
                                                                     contact_number:
                                                                         e.target
                                                                             .value,
-                                                                },
+                                                                }
                                                             )
                                                         }
                                                         placeholder="Enter contact number"
@@ -2660,7 +2706,7 @@ export default function Show({
                                                                     relationship:
                                                                         e.target
                                                                             .value,
-                                                                },
+                                                                }
                                                             )
                                                         }
                                                         placeholder="e.g. Spouse, Parent, Sibling"
@@ -2688,7 +2734,7 @@ export default function Show({
                                                                     address:
                                                                         e.target
                                                                             .value,
-                                                                },
+                                                                }
                                                             )
                                                         }
                                                         placeholder="Enter emergency contact address"
@@ -2726,7 +2772,7 @@ export default function Show({
                                                                 address_line:
                                                                     e.target
                                                                         .value,
-                                                            },
+                                                            }
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2754,7 +2800,7 @@ export default function Show({
                                                                 barangay:
                                                                     e.target
                                                                         .value,
-                                                            },
+                                                            }
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2782,7 +2828,7 @@ export default function Show({
                                                                 city_municipality:
                                                                     e.target
                                                                         .value,
-                                                            },
+                                                            }
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2810,7 +2856,7 @@ export default function Show({
                                                                 province:
                                                                     e.target
                                                                         .value,
-                                                            },
+                                                            }
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2838,7 +2884,7 @@ export default function Show({
                                                                 postal_code:
                                                                     e.target
                                                                         .value,
-                                                            },
+                                                            }
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2861,7 +2907,7 @@ export default function Show({
                                                     const checked =
                                                         e.target.checked;
                                                     setSameAsCurrentAddress(
-                                                        checked,
+                                                        checked
                                                     );
 
                                                     if (checked) {
@@ -2871,7 +2917,7 @@ export default function Show({
                                                                 ...personalForm
                                                                     .data
                                                                     .current_address,
-                                                            },
+                                                            }
                                                         );
                                                     }
                                                 }}
@@ -2902,7 +2948,7 @@ export default function Show({
                                                                 address_line:
                                                                     e.target
                                                                         .value,
-                                                            },
+                                                            }
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2930,7 +2976,7 @@ export default function Show({
                                                                 barangay:
                                                                     e.target
                                                                         .value,
-                                                            },
+                                                            }
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2958,7 +3004,7 @@ export default function Show({
                                                                 city_municipality:
                                                                     e.target
                                                                         .value,
-                                                            },
+                                                            }
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -2986,7 +3032,7 @@ export default function Show({
                                                                 province:
                                                                     e.target
                                                                         .value,
-                                                            },
+                                                            }
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -3014,7 +3060,7 @@ export default function Show({
                                                                 postal_code:
                                                                     e.target
                                                                         .value,
-                                                            },
+                                                            }
                                                         )
                                                     }
                                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -3035,7 +3081,7 @@ export default function Show({
                                             onChange={(e) =>
                                                 personalForm.setData(
                                                     "picture",
-                                                    e.target.files?.[0] ?? null,
+                                                    e.target.files?.[0] ?? null
                                                 )
                                             }
                                             className="block w-full text-sm text-gray-600 dark:text-gray-300
@@ -3154,7 +3200,7 @@ export default function Show({
                                                                 </span>
                                                             </td>
                                                         </tr>
-                                                    ),
+                                                    )
                                                 )}
                                             </tbody>
                                         </table>
@@ -3238,7 +3284,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "employee_status_id",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -3254,7 +3300,7 @@ export default function Show({
                                                         >
                                                             {option.name}
                                                         </option>
-                                                    ),
+                                                    )
                                                 )}
                                             </select>
                                         </div>
@@ -3270,7 +3316,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "employment_status_id",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -3286,7 +3332,7 @@ export default function Show({
                                                         >
                                                             {option.name}
                                                         </option>
-                                                    ),
+                                                    )
                                                 )}
                                             </select>
                                         </div>
@@ -3303,7 +3349,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "position_id",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -3321,7 +3367,7 @@ export default function Show({
                                                                 option.position_name
                                                             }
                                                         </option>
-                                                    ),
+                                                    )
                                                 )}
                                             </select>
                                         </div>
@@ -3335,7 +3381,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "job_level_id",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -3351,7 +3397,7 @@ export default function Show({
                                                         >
                                                             {option.name}
                                                         </option>
-                                                    ),
+                                                    )
                                                 )}
                                             </select>
                                         </div>
@@ -3388,7 +3434,7 @@ export default function Show({
                                                                 option.department_name
                                                             }
                                                         </option>
-                                                    ),
+                                                    )
                                                 )}
                                             </select>
                                         </div>
@@ -3402,7 +3448,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "division_id",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 disabled={!data.department_id}
@@ -3421,7 +3467,7 @@ export default function Show({
                                                                 option.division_name
                                                             }
                                                         </option>
-                                                    ),
+                                                    )
                                                 )}
                                             </select>
                                         </div>
@@ -3439,7 +3485,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "date_hired",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -3456,7 +3502,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "date_regularization",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -3473,7 +3519,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "separation_date",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -3495,7 +3541,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "immediate_supervisor",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 placeholder="Enter supervisor name"
@@ -3513,7 +3559,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     setData(
                                                         "work_location",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 placeholder="Enter work location"
@@ -3532,7 +3578,7 @@ export default function Show({
                                             onChange={(e) =>
                                                 setData(
                                                     "shift_schedule_id",
-                                                    e.target.value,
+                                                    e.target.value
                                                 )
                                             }
                                             className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -3548,7 +3594,7 @@ export default function Show({
                                                     >
                                                         {option.name}
                                                     </option>
-                                                ),
+                                                )
                                             )}
                                         </select>
                                     </div>
@@ -3564,7 +3610,7 @@ export default function Show({
                                                 value={
                                                     selectedShiftSchedule?.start_time?.slice(
                                                         0,
-                                                        5,
+                                                        5
                                                     ) ?? ""
                                                 }
                                                 readOnly
@@ -3581,7 +3627,7 @@ export default function Show({
                                                 value={
                                                     selectedShiftSchedule?.end_time?.slice(
                                                         0,
-                                                        5,
+                                                        5
                                                     ) ?? ""
                                                 }
                                                 readOnly
@@ -3675,7 +3721,7 @@ export default function Show({
                                                             {change.updated}
                                                         </td>
                                                     </tr>
-                                                ),
+                                                )
                                             )}
                                         </tbody>
                                     </table>
@@ -3764,7 +3810,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     governmentForm.setData(
                                                         "sss_number",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 placeholder="Enter SSS Number"
@@ -3795,7 +3841,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     governmentForm.setData(
                                                         "philhealth_number",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 placeholder="Enter PhilHealth Number"
@@ -3826,7 +3872,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     governmentForm.setData(
                                                         "pagibig_number",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 placeholder="Enter Pag-IBIG Number"
@@ -3854,7 +3900,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     governmentForm.setData(
                                                         "tin",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 placeholder="Enter TIN"
@@ -3896,8 +3942,8 @@ export default function Show({
                                     {governmentForm.processing
                                         ? "Saving..."
                                         : employee.government_ids
-                                          ? "Review Changes"
-                                          : "Save Details"}
+                                        ? "Review Changes"
+                                        : "Save Details"}
                                 </button>
                             </div>
                         </form>
@@ -3952,7 +3998,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     compensationForm.setData(
                                                         "salary_type_id",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -3968,7 +4014,7 @@ export default function Show({
                                                         >
                                                             {type.name}
                                                         </option>
-                                                    ),
+                                                    )
                                                 )}
                                             </select>
                                             {compensationForm.errors
@@ -3997,7 +4043,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     compensationForm.setData(
                                                         "basic_salary",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 placeholder="Enter Basic Salary"
@@ -4026,7 +4072,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     compensationForm.setData(
                                                         "tax_status_id",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -4042,7 +4088,7 @@ export default function Show({
                                                         >
                                                             {status.name}
                                                         </option>
-                                                    ),
+                                                    )
                                                 )}
                                             </select>
                                             {compensationForm.errors
@@ -4101,7 +4147,7 @@ export default function Show({
                                                     onChange={(e) =>
                                                         compensationForm.setData(
                                                             field,
-                                                            e.target.value,
+                                                            e.target.value
                                                         )
                                                     }
                                                     placeholder={`Enter ${label}`}
@@ -4142,7 +4188,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     compensationForm.setData(
                                                         "bank_name",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 placeholder="Enter Bank Name"
@@ -4172,7 +4218,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     compensationForm.setData(
                                                         "bank_account_number",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 placeholder="Enter Bank Account Number"
@@ -4201,7 +4247,7 @@ export default function Show({
                                                 onChange={(e) =>
                                                     compensationForm.setData(
                                                         "bank_account_status",
-                                                        e.target.value,
+                                                        e.target.value
                                                     )
                                                 }
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm dark:border-gray-600 dark:bg-[#202720] dark:text-white"
@@ -4252,9 +4298,9 @@ export default function Show({
                                     {compensationForm.processing
                                         ? "Saving..."
                                         : latestCompensation ||
-                                            primaryBankAccount
-                                          ? "Review Changes"
-                                          : "Save Details"}
+                                          primaryBankAccount
+                                        ? "Review Changes"
+                                        : "Save Details"}
                                 </button>
                             </div>
                         </form>
@@ -4321,7 +4367,7 @@ export default function Show({
                                                             {change.updated}
                                                         </td>
                                                     </tr>
-                                                ),
+                                                )
                                             )}
                                         </tbody>
                                     </table>
@@ -4422,7 +4468,7 @@ export default function Show({
                                                             {change.updated}
                                                         </td>
                                                     </tr>
-                                                ),
+                                                )
                                             )}
                                         </tbody>
                                     </table>

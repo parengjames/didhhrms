@@ -14,6 +14,7 @@ use App\Http\Controllers\EmployeeStatusController;
 use App\Http\Controllers\TaxStatusController;
 use App\Http\Controllers\SalaryTypeController;
 use App\Http\Controllers\EmployeeFileController;
+use App\Http\Controllers\HrDocumentController;
 
 Route::inertia('/', 'welcome')->name('home');
 
@@ -86,6 +87,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
         [EmployeeFileController::class, 'destroy']
     )->name('employees.files.destroy');
 
+    // HR Document Management routes.
+    Route::get('/hr-documents', [HrDocumentController::class, 'index'])
+        ->name('hr-documents.index');
 
     Route::middleware([EnsureAccountIsActive::class])->group(function () {
         Route::inertia('/configurations', 'configurations/Index')

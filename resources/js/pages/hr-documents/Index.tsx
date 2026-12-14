@@ -1,0 +1,274 @@
+
+import { Head, Link, router } from "@inertiajs/react";
+import { useEffect, useRef, useState } from "react";
+import { Search, FolderCog, Plus } from "lucide-react";
+
+// Define the structure of an HR document category.
+interface HrDocumentCategory {
+    id: number;
+    name: string;
+}
+
+// Define the HR document record structure.
+interface HrDocument {
+    id: number;
+    document_name: string;
+    category: {
+        id: number;
+        name: string;
+    } | null;
+    description: string | null;
+    original_name: string;
+    mime_type: string;
+    file_size: number;
+    is_visible_to_employees: boolean;
+    created_at: string;
+    uploader?: {
+        id: number;
+        name: string;
+    } | null;
+}
+
+// Define the pagination link structure.
+interface PaginationLink {
+    url: string | null;
+    label: string;
+    active: boolean;
+}
+
+// Define the paginated document response.
+interface DocumentPaginator {
+    data: HrDocument[];
+    current_page: number;
+    last_page: number;
+    links: PaginationLink[];
+    total: number;
+}
+
+// Define the page properties.
+interface Props {
+    documents: DocumentPaginator;
+    filters: {
+        search?: string;
+        category?: string;
+    };
+    flash: {
+        success?: string | null;
+    };
+    categories: HrDocumentCategory[];
+}
+
+export default function HrDocumentIndex({
+    documents,
+    filters,
+    flash,
+}: Props) {
+    // Initialize document search state.
+    const [search, setSearch] = useState(filters.search ?? "");
+    const isFirstRender = useRef(true);
+
+    // Apply server-side document search with a 300ms debounce.
+    useEffect(() => {
+        if (isFirstRender.current) {
+            isFirstRender.current = false;
+            return;
+        }
+
+        const timeout = window.setTimeout(() => {
+            router.get(
+                "/hr-documents",
+                {
+                    search,
+                    category: filters.category ?? "",
+                },
+                {
+                    preserveState: true,
+                    preserveScroll: true,
+                    replace: true,
+                },
+            );
+        }, 300);
+
+        return () => window.clearTimeout(timeout);
+    }, [search]);
+
+    return (
+        <>
+            <Head title="Document Management" />
+
+            <div className="space-y-6 p-4 md:p-6">
+                {/* Display successful operation messages. */}
+                {flash?.success && (
+                    <div
+                        role="alert"
+                        className="flex items-center gap-3 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-800 dark:border-green-800 dark:bg-green-900/30 dark:text-green-300"
+                    >
+                        <span>✓</span>
+                        {flash.success}
+                    </div>
+                )}
+
+                {/* Display the document management page heading. */}
+                <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                    <div>
+                        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+                            HR Documents
+                        </h1>
+
+                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                            View and manage hospital HR forms and documents.
+                        </p>
+                    </div>
+
+                    <span className="text-sm text-gray-500 dark:text-gray-400">
+                        Document Management
+                    </span>
+                </div>
+
+                {/* Display the HR document listing card and toolbar. */}
+                <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-[#171b18]">
+                    {/* Display document search and management controls. */}
+                    <div className="flex items-center gap-2 border-b border-gray-200 p-4 dark:border-gray-700">
+                        <div className="relative min-w-0 flex-1">
+                            <Search
+                                size={18}
+                                className="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400"
+                            />
+
+                            <input
+                                type="text"
+                                value={search}
+                                onChange={(event) =>
+                                    setSearch(event.target.value)
+                                }
+                                placeholder="Search HR documents..."
+                                className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pr-3 pl-10 text-sm text-gray-900 outline-none transition focus:border-[#367c3c] focus:ring-2 focus:ring-[#367c3c]/20 dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                            />
+                        </div>
+
+                        {/* Reserve the category management control. */}
+                        <button
+                            type="button"
+                            disabled
+                            title="Category management coming next"
+                            className="flex h-10 w-10 shrink-0 cursor-not-allowed items-center justify-center rounded-lg border border-gray-300 text-gray-500 opacity-60 dark:border-gray-600 dark:text-gray-300"
+                        >
+                            <FolderCog size={18} />
+                        </button>
+
+                        {/* Reserve the document upload control. */}
+                        <button
+                            type="button"
+                            disabled
+                            title="Document upload coming next"
+                            className="flex h-10 w-10 shrink-0 cursor-not-allowed items-center justify-center rounded-lg bg-[#367c3c] text-white opacity-60"
+                        >
+                            <Plus size={20} />
+                        </button>
+                    </div>
+
+                    {/* Display individual HR document rows. */}
+                    <div className="divide-y divide-gray-200 px-4 dark:divide-gray-700">
+                        {documents.data.length > 0 ? (
+                            documents.data.map((document) => (
+                                <div
+                                    key={document.id}
+                                    className="flex flex-col gap-4 py-5"
+                                >
+                                    {/* Display document details and visibility status. */}
+                                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                                        <div className="min-w-0">
+                                            <h3 className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">
+                                                {document.document_name}
+                                            </h3>
+
+                                            <p className="mt-2 truncate text-sm text-gray-600 dark:text-gray-400">
+                                                {document.original_name}
+                                            </p>
+
+                                            <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+                                                {document.category?.name ??
+                                                    "Uncategorized"}
+                                                {" · "}
+                                                Uploaded by{" "}
+                                                {document.uploader?.name ??
+                                                    "Unknown"}
+                                            </p>
+                                        </div>
+
+                                        <span
+                                            className={`w-fit rounded-full px-3 py-1 text-xs font-medium ${
+                                                document.is_visible_to_employees
+                                                    ? "bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300"
+                                                    : "bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+                                            }`}
+                                        >
+                                            {document.is_visible_to_employees
+                                                ? "Visible"
+                                                : "Hidden"}
+                                        </span>
+                                    </div>
+
+                                    {/* Reserve the document action controls. */}
+                                    <div className="flex flex-wrap items-center gap-3">
+                                        <span className="rounded-md bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                                            View
+                                        </span>
+
+                                        <span className="rounded-md bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                                            Download
+                                        </span>
+
+                                        <span className="rounded-md bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 dark:bg-red-900/20 dark:text-red-400">
+                                            Delete
+                                        </span>
+                                    </div>
+                                </div>
+                            ))
+                        ) : (
+                            // Display an empty state when no documents are found.
+                            <div className="py-12 text-center">
+                                <p className="text-sm font-medium text-gray-600 dark:text-gray-300">
+                                    {search
+                                        ? "No matching documents found."
+                                        : "No HR documents uploaded yet."}
+                                </p>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Display document pagination controls. */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-4 py-4 dark:border-gray-700">
+                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                            Page {documents.current_page} of{" "}
+                            {documents.last_page}
+                        </p>
+
+                        <div className="flex flex-wrap gap-1">
+                            {documents.links.map((link, index) => (
+                                <Link
+                                    key={index}
+                                    href={link.url ?? "#"}
+                                    preserveScroll
+                                    className={`rounded-md px-3 py-2 text-sm ${
+                                        link.active
+                                            ? "bg-[#367c3c] text-white"
+                                            : link.url
+                                              ? "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-[#263329] dark:text-gray-200 dark:hover:bg-[#344638]"
+                                              : "cursor-not-allowed bg-gray-50 text-gray-400 dark:bg-[#202720] dark:text-gray-500"
+                                    }`}
+                                >
+                                    <span
+                                        dangerouslySetInnerHTML={{
+                                            __html: link.label,
+                                        }}
+                                    />
+                                </Link>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </>
+    );
+}

@@ -1,5 +1,6 @@
 APP_NAME=Laravel
 APP_ENV=local
+# APP_KEY=base64:MsTimNCpdt2cou0LHGD/2Oa/S5nx0H9+C1wW1pRjzBY= /// didhhelpdesk
 APP_KEY=base64:96d7mxOOQf+kN35meaDvAgUGEH7r2GzW+kEKcATzZ+M=
 APP_DEBUG=true
 APP_URL=http://localhost:8000

@@ -6,6 +6,7 @@ import {
     CalendarCheck,
     ClipboardCheck,
     Clock,
+    File,
     FolderGit2,
     Layers,
     LayoutGrid,
@@ -46,14 +47,19 @@ const mainNavItems: NavItem[] = [
         icon: Users,
     },
     {
-        title: "User Management",
-        href: "/users",
-        icon: UserCog,
-    },
-    {
         title: "Leave Management",
         href: "/leaves",
         icon: CalendarCheck,
+    },
+    {
+        title: "Document Management",
+        href: "/hr-documents",
+        icon: File,
+    },
+    {
+        title: "User Management",
+        href: "/users",
+        icon: UserCog,
     },
     {
         title: "Configurations",
@@ -96,13 +102,13 @@ const mainNavItems: NavItem[] = [
                 icon: UserCheck,
             },
             {
-                title: 'Tax Statuses',
-                href: '/configurations/tax-statuses',
+                title: "Tax Statuses",
+                href: "/configurations/tax-statuses",
                 icon: ClipboardCheck,
             },
-                        {
-                title: 'Salary Types',
-                href: '/configurations/salary-types',
+            {
+                title: "Salary Types",
+                href: "/configurations/salary-types",
                 icon: ClipboardCheck,
             },
         ],
