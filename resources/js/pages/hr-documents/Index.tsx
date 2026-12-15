@@ -1,7 +1,6 @@
-
 import { Head, Link, router } from "@inertiajs/react";
 import { useEffect, useRef, useState } from "react";
-import { Search, FolderCog, Plus } from "lucide-react";
+import { Search, FolderCog, Plus, Pencil, Trash2, X } from "lucide-react";
 
 // Define the structure of an HR document category.
 interface HrDocumentCategory {
@@ -60,6 +59,7 @@ interface Props {
 
 export default function HrDocumentIndex({
     documents,
+    categories,
     filters,
     flash,
 }: Props) {
@@ -91,6 +91,58 @@ export default function HrDocumentIndex({
 
         return () => window.clearTimeout(timeout);
     }, [search]);
+
+    // Control the category management modal.
+    const [showCategoryModal, setShowCategoryModal] = useState(false);
+
+    // Store the category name being added or edited.
+    const [categoryName, setCategoryName] = useState("");
+
+    // Store the category currently being edited.
+    const [editingCategory, setEditingCategory] =
+        useState<HrDocumentCategory | null>(null);
+
+    // Save a new category or update the selected category.
+    const saveCategory = () => {
+        if (!categoryName.trim()) return;
+
+        const options = {
+            preserveScroll: true,
+            onSuccess: () => {
+                setCategoryName("");
+                setEditingCategory(null);
+            },
+        };
+
+        if (editingCategory) {
+            router.put(
+                `/hr-document-categories/${editingCategory.id}`,
+                { name: categoryName.trim() },
+                options,
+            );
+        } else {
+            router.post(
+                "/hr-document-categories",
+                { name: categoryName.trim() },
+                options,
+            );
+        }
+    };
+
+    // Load a category into the form for renaming.
+    const editCategory = (category: HrDocumentCategory) => {
+        setEditingCategory(category);
+        setCategoryName(category.name);
+    };
+
+    // Delete a category after confirmation.
+    const deleteCategory = (category: HrDocumentCategory) => {
+        if (!window.confirm(`Delete the category "${category.name}"?`)) return;
+
+        router.delete(`/hr-document-categories/${category.id}`, {
+            preserveScroll: true,
+        });
+    };
 
     return (
         <>
@@ -149,9 +201,10 @@ export default function HrDocumentIndex({
                         {/* Reserve the category management control. */}
                         <button
                             type="button"
-                            disabled
-                            title="Category management coming next"
-                            className="flex h-10 w-10 shrink-0 cursor-not-allowed items-center justify-center rounded-lg border border-gray-300 text-gray-500 opacity-60 dark:border-gray-600 dark:text-gray-300"
+                            onClick={() => setShowCategoryModal(true)}
+                            title="Manage Categories"
+                            aria-label="Manage Categories"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-gray-300 text-gray-600 transition hover:border-[#367c3c] hover:bg-green-50 hover:text-[#367c3c] dark:border-gray-600 dark:text-gray-300 dark:hover:bg-[#263329]"
                         >
                             <FolderCog size={18} />
                         </button>
@@ -269,6 +322,129 @@ export default function HrDocumentIndex({
                     </div>
                 </div>
             </div>
+
+            {/* Manage HR document categories modal. */}
+            {showCategoryModal && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+                    <div className="w-full max-w-lg overflow-hidden rounded-xl bg-white shadow-xl dark:bg-[#171b18]">
+                        {/* Category modal header. */}
+                        <div className="flex items-center justify-between border-b border-gray-200 p-5 dark:border-gray-700">
+                            <div>
+                                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                                    Manage Categories
+                                </h2>
+                                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                    Add, rename, or remove document categories.
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowCategoryModal(false);
+                                    setCategoryName("");
+                                    setEditingCategory(null);
+                                }}
+                                className="text-gray-500 hover:text-gray-800 dark:hover:text-white"
+                            >
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        {/* Add or rename a category. */}
+                        <div className="space-y-3 border-b border-gray-200 p-5 dark:border-gray-700">
+                            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                {editingCategory
+                                    ? "Rename Category"
+                                    : "New Category"}
+                            </label>
+
+                            <div className="flex flex-col gap-2 sm:flex-row">
+                                <input
+                                    type="text"
+                                    value={categoryName}
+                                    onChange={(event) =>
+                                        setCategoryName(event.target.value)
+                                    }
+                                    placeholder="Enter category name..."
+                                    className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#367c3c] focus:ring-2 focus:ring-[#367c3c]/20 dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                />
+
+                                <button
+                                    type="button"
+                                    onClick={saveCategory}
+                                    disabled={!categoryName.trim()}
+                                    className="flex items-center justify-center gap-2 rounded-lg bg-[#367c3c] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#28632e] disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    <Plus size={16} />
+                                    {editingCategory ? "Update" : "Add"}
+                                </button>
+                            </div>
+
+                            {editingCategory && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setEditingCategory(null);
+                                        setCategoryName("");
+                                    }}
+                                    className="text-xs font-medium text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-white"
+                                >
+                                    Cancel editing
+                                </button>
+                            )}
+                        </div>
+
+                        {/* Display existing categories and their actions. */}
+                        <div className="max-h-[50vh] space-y-2 overflow-y-auto p-5">
+                            <h3 className="mb-3 text-sm font-semibold text-gray-700 dark:text-gray-300">
+                                Existing Categories ({categories.length})
+                            </h3>
+
+                            {categories.length > 0 ? (
+                                categories.map((category) => (
+                                    <div
+                                        key={category.id}
+                                        className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 px-4 py-3 dark:border-gray-700"
+                                    >
+                                        <span className="text-sm font-medium text-gray-800 dark:text-gray-100">
+                                            {category.name}
+                                        </span>
+
+                                        <div className="flex items-center gap-2">
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    editCategory(category)
+                                                }
+                                                title="Rename category"
+                                                className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-[#367c3c] dark:hover:bg-[#263329]"
+                                            >
+                                                <Pencil size={16} />
+                                            </button>
+
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    deleteCategory(category)
+                                                }
+                                                title="Delete category"
+                                                className="rounded-lg p-2 text-gray-500 hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20"
+                                            >
+                                                <Trash2 size={16} />
+                                            </button>
+                                        </div>
+                                    </div>
+                                ))
+                            ) : (
+                                <p className="py-6 text-center text-sm text-gray-500 dark:text-gray-400">
+                                    No categories created yet.
+                                </p>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
         </>
     );
 }

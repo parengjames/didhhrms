@@ -15,6 +15,7 @@ use App\Http\Controllers\TaxStatusController;
 use App\Http\Controllers\SalaryTypeController;
 use App\Http\Controllers\EmployeeFileController;
 use App\Http\Controllers\HrDocumentController;
+use App\Http\Controllers\HrDocumentCategoryController;
 
 Route::inertia('/', 'welcome')->name('home');
 
@@ -90,6 +91,23 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // HR Document Management routes.
     Route::get('/hr-documents', [HrDocumentController::class, 'index'])
         ->name('hr-documents.index');
+
+    // Manage HR document categories.
+    Route::get('/hr-document-categories', [HrDocumentCategoryController::class, 'index'])
+        ->name('hr-document-categories.index');
+
+    Route::post('/hr-document-categories', [HrDocumentCategoryController::class, 'store'])
+        ->name('hr-document-categories.store');
+
+    Route::put('/hr-document-categories/{category}', [HrDocumentCategoryController::class, 'update'])
+        ->name('hr-document-categories.update');
+
+    Route::delete('/hr-document-categories/{category}', [HrDocumentCategoryController::class, 'destroy'])
+        ->name('hr-document-categories.destroy');
+
+    // Upload a new HR document.
+    Route::post('/hr-documents', [HrDocumentController::class, 'store'])
+        ->name('hr-documents.store');
 
     Route::middleware([EnsureAccountIsActive::class])->group(function () {
         Route::inertia('/configurations', 'configurations/Index')

@@ -1096,18 +1096,20 @@ export default function Show({
                 <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-[#171b18]">
                     <div className="flex flex-col items-center gap-5 sm:flex-row">
                         <div className="flex h-28 w-28 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 border-[#A8CBAA] bg-[#E5F1E6] dark:border-[#477B53] dark:bg-[#20382A]">
-                            {employee.picture ? (
-                                <img
-                                    src={`/storage/${employee.picture}`}
-                                    alt={fullName}
-                                    className="h-full w-full object-cover"
-                                />
-                            ) : (
-                                <span className="text-3xl font-bold text-[#367c3c] dark:text-green-400">
-                                    {employee.first_name.charAt(0)}
-                                    {employee.last_name.charAt(0)}
-                                </span>
-                            )}
+                            {/* Display the employee picture or default avatar when unavailable. */}
+                            <img
+                                src={
+                                    employee.picture
+                                        ? `/storage/${employee.picture}`
+                                        : "/images/default-avatar.svg"
+                                }
+                                alt={fullName}
+                                className="h-full w-full object-cover"
+                                onError={(event) => {
+                                    event.currentTarget.onerror = null;
+                                    event.currentTarget.src = "/images/default-avatar.svg";
+                                }}
+                            />
                         </div>
 
                         <div className="text-center sm:text-left">

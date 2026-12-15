@@ -150,8 +150,13 @@ class EmployeeController extends Controller
         ]);
 
         if ($request->hasFile('picture')) {
-            $validated['picture'] = $request->file('picture')
-                ->store('employees', 'public');
+            // Save employee profile pictures directly to the public storage folder.
+            $picture = $request->file('picture');
+            $pictureName = uniqid('employee_', true) . '.' . $picture->extension();
+
+            $picture->move(public_path('storage/employees'), $pictureName);
+
+            $validated['picture'] = 'employees/' . $pictureName;
         }
         // Extract address information from the validated data.
         $currentAddress = $validated['current_address'];
@@ -258,11 +263,21 @@ class EmployeeController extends Controller
             if ($request->hasFile('picture')) {
                 $oldPicture = $employee->picture;
 
-                $validated['picture'] = $request->file('picture')
-                    ->store('employees', 'public');
+                // Save the replacement profile picture directly to the public storage folder.
+                $picture = $request->file('picture');
+                $pictureName = uniqid('employee_', true) . '.' . $picture->extension();
 
+                $picture->move(public_path('storage/employees'), $pictureName);
+
+                $validated['picture'] = 'employees/' . $pictureName;
+
+                // Delete the previous profile picture from the public storage folder.
                 if ($oldPicture) {
-                    Storage::disk('public')->delete($oldPicture);
+                    $oldPicturePath = public_path('storage/' . $oldPicture);
+
+                    if (is_file($oldPicturePath)) {
+                        unlink($oldPicturePath);
+                    }
                 }
             } else {
                 unset($validated['picture']);
