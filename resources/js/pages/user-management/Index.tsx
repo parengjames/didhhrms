@@ -1,0 +1,261 @@
+
+import { Head, Link, router } from "@inertiajs/react";
+import { useEffect, useRef, useState } from "react";
+import { Search } from "lucide-react";
+
+// Define the user account information returned by Laravel.
+interface User {
+    id: number;
+    name: string;
+    email: string;
+    employee_id: number | null;
+    role: string;
+    account_status: string;
+}
+
+// Define pagination information.
+interface PaginationLink {
+    url: string | null;
+    label: string;
+    active: boolean;
+}
+
+interface UserPaginator {
+    data: User[];
+    current_page: number;
+    last_page: number;
+    links: PaginationLink[];
+    total: number;
+}
+
+// Define the page properties received from Laravel.
+interface Props {
+    users: UserPaginator;
+    filters: {
+        search?: string;
+        role?: string;
+        account_status?: string;
+    };
+    roles: string[];
+    statuses: string[];
+}
+
+export default function UserManagementIndex({
+    users,
+    filters,
+    roles,
+    statuses,
+}: Props) {
+    // Manage search and filter values.
+    const [search, setSearch] = useState(filters.search ?? "");
+    const [role, setRole] = useState(filters.role ?? "");
+    const [accountStatus, setAccountStatus] = useState(
+        filters.account_status ?? "",
+    );
+    const isFirstRender = useRef(true);
+
+    // Apply server-side search and filtering with debounce.
+    useEffect(() => {
+        if (isFirstRender.current) {
+            isFirstRender.current = false;
+            return;
+        }
+
+        const timeout = window.setTimeout(() => {
+            router.get(
+                "/user-management",
+                {
+                    search,
+                    role,
+                    account_status: accountStatus,
+                },
+                {
+                    preserveState: true,
+                    preserveScroll: true,
+                    replace: true,
+                },
+            );
+        }, 300);
+
+        return () => window.clearTimeout(timeout);
+    }, [search, role, accountStatus]);
+
+    return (
+        <>
+            <Head title="User Management" />
+
+            <div className="space-y-6 p-6">
+                {/* Page Header */}
+                <div>
+                    <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+                        User Management
+                    </h1>
+                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                        Manage user accounts, roles, and account access.
+                    </p>
+                </div>
+
+                {/* User Table Card */}
+                <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-700 dark:bg-[#171b18]">
+                    {/* Card Header and Filters */}
+                    <div className="flex flex-col justify-between gap-4 border-b border-gray-200 px-6 py-4 dark:border-gray-700">
+                        <div>
+                            <h2 className="font-semibold text-gray-800 dark:text-gray-100">
+                                Registered User Accounts
+                            </h2>
+                            <p className="text-sm text-gray-500 dark:text-gray-400">
+                                {users.total} total accounts
+                            </p>
+                        </div>
+
+                        <div className="flex flex-col gap-3 sm:flex-row">
+                            {/* Search Users */}
+                            <div className="relative w-full sm:max-w-xs">
+                                <Search
+                                    size={18}
+                                    className="absolute top-1/2 left-3 -translate-y-1/2 text-gray-400"
+                                />
+                                <input
+                                    type="text"
+                                    value={search}
+                                    onChange={(event) =>
+                                        setSearch(event.target.value)
+                                    }
+                                    placeholder="Search users..."
+                                    className="w-full rounded-lg border border-gray-300 bg-white py-2.5 pr-3 pl-10 text-sm text-gray-900 outline-none focus:border-[#367c3c] focus:ring-2 focus:ring-[#367c3c]/20 dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                />
+                            </div>
+
+                            {/* Filter by Role */}
+                            <select
+                                value={role}
+                                onChange={(event) => setRole(event.target.value)}
+                                className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-700 dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                            >
+                                <option value="">All Roles</option>
+                                {roles.map((item) => (
+                                    <option key={item} value={item}>
+                                        {item.replace("_", " ").toUpperCase()}
+                                    </option>
+                                ))}
+                            </select>
+
+                            {/* Filter by Account Status */}
+                            <select
+                                value={accountStatus}
+                                onChange={(event) =>
+                                    setAccountStatus(event.target.value)
+                                }
+                                className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-700 dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                            >
+                                <option value="">All Statuses</option>
+                                {statuses.map((item) => (
+                                    <option key={item} value={item}>
+                                        {item.toUpperCase()}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    </div>
+
+                    {/* User Records Table */}
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                            <thead className="bg-gray-50 text-xs uppercase text-gray-600 dark:bg-[#202720] dark:text-gray-300">
+                                <tr>
+                                    <th className="px-6 py-3">User</th>
+                                    <th className="px-6 py-3">Email</th>
+                                    <th className="px-6 py-3">Employee ID</th>
+                                    <th className="px-6 py-3">Role</th>
+                                    <th className="px-6 py-3">Account Status</th>
+                                    <th className="px-6 py-3">Action</th>
+                                </tr>
+                            </thead>
+
+                            <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
+                                {users.data.length > 0 ? (
+                                    users.data.map((user) => (
+                                        <tr
+                                            key={user.id}
+                                            className="hover:bg-gray-50 dark:hover:bg-[#263329]"
+                                        >
+                                            <td className="px-6 py-4 font-medium text-gray-800 dark:text-gray-100">
+                                                {user.name}
+                                            </td>
+
+                                            <td className="px-6 py-4 text-gray-600 dark:text-gray-300">
+                                                {user.email}
+                                            </td>
+
+                                            <td className="px-6 py-4 text-gray-600 dark:text-gray-300">
+                                                {user.employee_id ?? "—"}
+                                            </td>
+
+                                            <td className="px-6 py-4 text-gray-700 dark:text-gray-200">
+                                                {user.role.replace("_", " ").toUpperCase()}
+                                            </td>
+
+                                            <td className="px-6 py-4">
+                                                <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-medium text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                                                    {user.account_status.toUpperCase()}
+                                                </span>
+                                            </td>
+
+                                            <td className="px-6 py-4">
+                                                <Link
+                                                    href={`/user-management/${user.id}`}
+                                                    className="font-medium text-[#367c3c] hover:underline dark:text-green-400"
+                                                >
+                                                    Manage
+                                                </Link>
+                                            </td>
+                                        </tr>
+                                    ))
+                                ) : (
+                                    <tr>
+                                        <td
+                                            colSpan={6}
+                                            className="px-6 py-10 text-center text-gray-500 dark:text-gray-400"
+                                        >
+                                            No user accounts found.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    {/* Pagination */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 px-6 py-4 dark:border-gray-700">
+                        <p className="text-sm text-gray-500 dark:text-gray-400">
+                            Page {users.current_page} of {users.last_page}
+                        </p>
+
+                        <div className="flex flex-wrap gap-1">
+                            {users.links.map((link, index) => (
+                                <Link
+                                    key={index}
+                                    href={link.url ?? "#"}
+                                    preserveScroll
+                                    className={`rounded-md px-3 py-2 text-sm ${
+                                        link.active
+                                            ? "bg-[#367c3c] text-white"
+                                            : link.url
+                                              ? "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-[#263329] dark:text-gray-200"
+                                              : "cursor-not-allowed bg-gray-50 text-gray-400 dark:bg-[#202720] dark:text-gray-500"
+                                    }`}
+                                >
+                                    <span
+                                        dangerouslySetInnerHTML={{
+                                            __html: link.label,
+                                        }}
+                                    />
+                                </Link>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </>
+    );
+}

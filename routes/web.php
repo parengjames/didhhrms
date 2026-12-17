@@ -16,6 +16,7 @@ use App\Http\Controllers\SalaryTypeController;
 use App\Http\Controllers\EmployeeFileController;
 use App\Http\Controllers\HrDocumentController;
 use App\Http\Controllers\HrDocumentCategoryController;
+use App\Http\Controllers\UserManagementController;
 
 Route::inertia('/', 'welcome')->name('home');
 
@@ -108,6 +109,26 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Upload a new HR document.
     Route::post('/hr-documents', [HrDocumentController::class, 'store'])
         ->name('hr-documents.store');
+
+    // View an HR document securely.
+    Route::get('/hr-documents/{document}/view', [HrDocumentController::class, 'view'])
+        ->name('hr-documents.view');
+
+    // Download an HR document securely.
+    Route::get('/hr-documents/{document}/download', [HrDocumentController::class, 'download'])
+        ->name('hr-documents.download');
+
+    // Update HR document employee visibility.
+    Route::patch('/hr-documents/{document}/visibility', [HrDocumentController::class, 'updateVisibility'])
+        ->name('hr-documents.visibility');
+
+    // Delete an HR document.
+    Route::delete('/hr-documents/{document}', [HrDocumentController::class, 'destroy'])
+        ->name('hr-documents.destroy');
+
+    // User Management.
+    Route::get('/user-management', [UserManagementController::class, 'index'])
+        ->name('user-management.index');
 
     Route::middleware([EnsureAccountIsActive::class])->group(function () {
         Route::inertia('/configurations', 'configurations/Index')

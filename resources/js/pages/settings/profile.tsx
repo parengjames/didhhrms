@@ -1,13 +1,13 @@
-import { Form, Head, usePage } from '@inertiajs/react';
-import ProfileController from '@/actions/App/Http/Controllers/Settings/ProfileController';
-import DeleteUser from '@/components/delete-user';
-import Heading from '@/components/heading';
-import InputError from '@/components/input-error';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { edit } from '@/routes/profile';
-import type { Auth } from '@/types';
+import { Form, Head, usePage } from "@inertiajs/react";
+import ProfileController from "@/actions/App/Http/Controllers/Settings/ProfileController";
+import DeleteUser from "@/components/delete-user";
+import Heading from "@/components/heading";
+import InputError from "@/components/input-error";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { edit } from "@/routes/profile";
+import type { Auth } from "@/types";
 
 type PageProps = {
     auth: Auth;
@@ -38,23 +38,32 @@ export default function Profile() {
                 >
                     {({ processing, errors }) => (
                         <>
+                            {/* Display the official employee name as read-only. */}
                             <div className="grid gap-2">
-                                <Label htmlFor="name">Name</Label>
+                                <Label htmlFor="name">Full Name</Label>
 
                                 <Input
                                     id="name"
-                                    className="mt-1 block w-full"
-                                    defaultValue={auth.user.name}
-                                    name="name"
-                                    required
-                                    autoComplete="name"
-                                    placeholder="Full name"
+                                    className="mt-1 block w-full bg-gray-100 dark:bg-[#202720]"
+                                    value={
+                                        auth.user.employee
+                                            ? [
+                                                  auth.user.employee.first_name,
+                                                  auth.user.employee
+                                                      .middle_name,
+                                                  auth.user.employee.last_name,
+                                              ]
+                                                  .filter(Boolean)
+                                                  .join(" ")
+                                            : auth.user.name
+                                    }
+                                    readOnly
                                 />
 
-                                <InputError
-                                    className="mt-2"
-                                    message={errors.name}
-                                />
+                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                    Your official name is managed through your
+                                    employee record.
+                                </p>
                             </div>
 
                             <div className="grid gap-2">
@@ -98,7 +107,7 @@ export default function Profile() {
 Profile.layout = {
     breadcrumbs: [
         {
-            title: 'Profile settings',
+            title: "Profile settings",
             href: edit(),
         },
     ],

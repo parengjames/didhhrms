@@ -58,7 +58,7 @@ const mainNavItems: NavItem[] = [
     },
     {
         title: "User Management",
-        href: "/users",
+        href: "/user-management",
         icon: UserCog,
     },
     {

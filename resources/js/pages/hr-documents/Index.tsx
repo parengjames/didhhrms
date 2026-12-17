@@ -1,6 +1,15 @@
-import { Head, Link, router } from "@inertiajs/react";
+import { Head, Link, router, useForm } from "@inertiajs/react";
 import { useEffect, useRef, useState } from "react";
-import { Search, FolderCog, Plus, Pencil, Trash2, X } from "lucide-react";
+import {
+    Search,
+    FolderCog,
+    Plus,
+    Pencil,
+    Trash2,
+    X,
+    Eye,
+    Download,
+} from "lucide-react";
 
 // Define the structure of an HR document category.
 interface HrDocumentCategory {
@@ -55,6 +64,11 @@ interface Props {
         success?: string | null;
     };
     categories: HrDocumentCategory[];
+    auth: {
+        user: {
+            role: string;
+        };
+    };
 }
 
 export default function HrDocumentIndex({
@@ -62,10 +76,34 @@ export default function HrDocumentIndex({
     categories,
     filters,
     flash,
+    auth,
 }: Props) {
     // Initialize document search state.
     const [search, setSearch] = useState(filters.search ?? "");
     const isFirstRender = useRef(true);
+
+    // Control the visibility of the document upload modal.
+    const [showUploadModal, setShowUploadModal] = useState(false);
+
+    // Identify users who are allowed to manage HR documents.
+    const isHrUser = ["superadmin", "hr_admin", "hr_staff"].includes(
+        auth.user.role
+    );
+
+    // Store document details and the selected file.
+    const uploadForm = useForm<{
+        document_name: string;
+        category_id: string;
+        description: string;
+        file: File | null;
+        is_visible_to_employees: boolean;
+    }>({
+        document_name: "",
+        category_id: "",
+        description: "",
+        file: null,
+        is_visible_to_employees: false,
+    });
 
     // Apply server-side document search with a 300ms debounce.
     useEffect(() => {
@@ -85,7 +123,7 @@ export default function HrDocumentIndex({
                     preserveState: true,
                     preserveScroll: true,
                     replace: true,
-                },
+                }
             );
         }, 300);
 
@@ -118,13 +156,13 @@ export default function HrDocumentIndex({
             router.put(
                 `/hr-document-categories/${editingCategory.id}`,
                 { name: categoryName.trim() },
-                options,
+                options
             );
         } else {
             router.post(
                 "/hr-document-categories",
                 { name: categoryName.trim() },
-                options,
+                options
             );
         }
     };
@@ -209,12 +247,13 @@ export default function HrDocumentIndex({
                             <FolderCog size={18} />
                         </button>
 
-                        {/* Reserve the document upload control. */}
+                        {/* Open the HR document upload modal. */}
                         <button
                             type="button"
-                            disabled
-                            title="Document upload coming next"
-                            className="flex h-10 w-10 shrink-0 cursor-not-allowed items-center justify-center rounded-lg bg-[#367c3c] text-white opacity-60"
+                            onClick={() => setShowUploadModal(true)}
+                            title="Upload Document"
+                            aria-label="Upload Document"
+                            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#367c3c] text-white transition hover:bg-[#28632e]"
                         >
                             <Plus size={20} />
                         </button>
@@ -262,19 +301,82 @@ export default function HrDocumentIndex({
                                         </span>
                                     </div>
 
-                                    {/* Reserve the document action controls. */}
+                                    {/* Display document actions based on the authenticated user's role. */}
                                     <div className="flex flex-wrap items-center gap-3">
-                                        <span className="rounded-md bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                                        {/* Open the document in a new browser tab. */}
+                                        <a
+                                            href={`/hr-documents/${document.id}/view`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="flex items-center gap-2 rounded-md bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 transition hover:bg-green-100 hover:text-[#367c3c] dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-[#263329]"
+                                        >
+                                            <Eye size={15} />
                                             View
-                                        </span>
+                                        </a>
 
-                                        <span className="rounded-md bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 dark:bg-gray-800 dark:text-gray-200">
+                                        {/* Download the original document. */}
+                                        <a
+                                            href={`/hr-documents/${document.id}/download`}
+                                            className="flex items-center gap-2 rounded-md bg-gray-100 px-3 py-1.5 text-xs font-semibold text-gray-700 transition hover:bg-green-100 hover:text-[#367c3c] dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-[#263329]"
+                                        >
+                                            <Download size={15} />
                                             Download
-                                        </span>
+                                        </a>
 
-                                        <span className="rounded-md bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 dark:bg-red-900/20 dark:text-red-400">
-                                            Delete
-                                        </span>
+                                        {isHrUser && (
+                                            <>
+                                                {/* Toggle employee access to this document. */}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        router.patch(
+                                                            `/hr-documents/${document.id}/visibility`,
+                                                            {
+                                                                is_visible_to_employees:
+                                                                    !document.is_visible_to_employees,
+                                                            },
+                                                            {
+                                                                preserveScroll:
+                                                                    true,
+                                                            }
+                                                        );
+                                                    }}
+                                                    className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                                                        document.is_visible_to_employees
+                                                            ? "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200"
+                                                            : "bg-green-50 text-green-700 hover:bg-green-100 dark:bg-green-900/20 dark:text-green-300"
+                                                    }`}
+                                                >
+                                                    {document.is_visible_to_employees
+                                                        ? "Hide from Employees"
+                                                        : "Make Visible"}
+                                                </button>
+
+                                                {/* Delete the selected HR document. */}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => {
+                                                        if (
+                                                            window.confirm(
+                                                                `Are you sure you want to delete "${document.document_name}"?`
+                                                            )
+                                                        ) {
+                                                            router.delete(
+                                                                `/hr-documents/${document.id}`,
+                                                                {
+                                                                    preserveScroll:
+                                                                        true,
+                                                                }
+                                                            );
+                                                        }
+                                                    }}
+                                                    className="flex items-center gap-2 rounded-md bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:hover:bg-red-900/40"
+                                                >
+                                                    <Trash2 size={15} />
+                                                    Delete
+                                                </button>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                             ))
@@ -307,8 +409,8 @@ export default function HrDocumentIndex({
                                         link.active
                                             ? "bg-[#367c3c] text-white"
                                             : link.url
-                                              ? "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-[#263329] dark:text-gray-200 dark:hover:bg-[#344638]"
-                                              : "cursor-not-allowed bg-gray-50 text-gray-400 dark:bg-[#202720] dark:text-gray-500"
+                                            ? "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-[#263329] dark:text-gray-200 dark:hover:bg-[#344638]"
+                                            : "cursor-not-allowed bg-gray-50 text-gray-400 dark:bg-[#202720] dark:text-gray-500"
                                     }`}
                                 >
                                     <span
@@ -442,6 +544,218 @@ export default function HrDocumentIndex({
                                 </p>
                             )}
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Display the HR document upload modal. */}
+            {showUploadModal && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4">
+                    <div className="w-full max-w-2xl overflow-hidden rounded-xl bg-white shadow-xl dark:bg-[#171b18]">
+                        {/* Upload modal header. */}
+                        <div className="flex items-center justify-between border-b border-gray-200 p-5 dark:border-gray-700">
+                            <div>
+                                <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
+                                    Upload HR Document
+                                </h2>
+                                <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                                    Upload and organize HR forms and documents.
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowUploadModal(false);
+                                    uploadForm.reset();
+                                    uploadForm.clearErrors();
+                                }}
+                                className="text-gray-500 hover:text-gray-800 dark:hover:text-white"
+                            >
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        {/* Submit the HR document upload form. */}
+                        <form
+                            onSubmit={(event) => {
+                                event.preventDefault();
+
+                                uploadForm.post("/hr-documents", {
+                                    forceFormData: true,
+                                    preserveScroll: true,
+                                    onSuccess: () => {
+                                        setShowUploadModal(false);
+                                        uploadForm.reset();
+                                    },
+                                });
+                            }}
+                        >
+                            <div className="max-h-[70vh] space-y-5 overflow-y-auto p-6">
+                                {/* Document name field. */}
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        Document Name *
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={uploadForm.data.document_name}
+                                        onChange={(event) =>
+                                            uploadForm.setData(
+                                                "document_name",
+                                                event.target.value
+                                            )
+                                        }
+                                        placeholder="e.g. Employee Handbook"
+                                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#367c3c] focus:ring-2 focus:ring-[#367c3c]/20 dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                    />
+                                    {uploadForm.errors.document_name && (
+                                        <p className="mt-1 text-xs text-red-600">
+                                            {uploadForm.errors.document_name}
+                                        </p>
+                                    )}
+                                </div>
+
+                                {/* Document category field. */}
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        Category *
+                                    </label>
+                                    <select
+                                        value={uploadForm.data.category_id}
+                                        onChange={(event) =>
+                                            uploadForm.setData(
+                                                "category_id",
+                                                event.target.value
+                                            )
+                                        }
+                                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#367c3c] focus:ring-2 focus:ring-[#367c3c]/20 dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                    >
+                                        <option value="">
+                                            Select a category
+                                        </option>
+                                        {categories.map((category) => (
+                                            <option
+                                                key={category.id}
+                                                value={category.id}
+                                            >
+                                                {category.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    {uploadForm.errors.category_id && (
+                                        <p className="mt-1 text-xs text-red-600">
+                                            {uploadForm.errors.category_id}
+                                        </p>
+                                    )}
+                                </div>
+
+                                {/* Document description field. */}
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        Description
+                                    </label>
+                                    <textarea
+                                        value={uploadForm.data.description}
+                                        onChange={(event) =>
+                                            uploadForm.setData(
+                                                "description",
+                                                event.target.value
+                                            )
+                                        }
+                                        rows={3}
+                                        placeholder="Enter a short description..."
+                                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#367c3c] focus:ring-2 focus:ring-[#367c3c]/20 dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                    />
+                                    {uploadForm.errors.description && (
+                                        <p className="mt-1 text-xs text-red-600">
+                                            {uploadForm.errors.description}
+                                        </p>
+                                    )}
+                                </div>
+
+                                {/* Select the document file. */}
+                                <div>
+                                    <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">
+                                        Choose File *
+                                    </label>
+                                    <input
+                                        type="file"
+                                        accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png"
+                                        onChange={(event) =>
+                                            uploadForm.setData(
+                                                "file",
+                                                event.target.files?.[0] ?? null
+                                            )
+                                        }
+                                        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-700 file:mr-3 file:rounded-md file:border-0 file:bg-green-50 file:px-3 file:py-2 file:text-sm file:font-medium file:text-[#367c3c] dark:border-gray-600 dark:bg-[#202720] dark:text-gray-300 dark:file:bg-[#263329] dark:file:text-green-400"
+                                    />
+                                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                                        PDF, Word, Excel, PowerPoint, JPG, or
+                                        PNG. Maximum 10 MB.
+                                    </p>
+                                    {uploadForm.errors.file && (
+                                        <p className="mt-1 text-xs text-red-600">
+                                            {uploadForm.errors.file}
+                                        </p>
+                                    )}
+                                </div>
+
+                                {/* Configure employee document visibility. */}
+                                <div className="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+                                    <label className="flex cursor-pointer items-start gap-3">
+                                        <input
+                                            type="checkbox"
+                                            checked={
+                                                uploadForm.data
+                                                    .is_visible_to_employees
+                                            }
+                                            onChange={(event) =>
+                                                uploadForm.setData(
+                                                    "is_visible_to_employees",
+                                                    event.target.checked
+                                                )
+                                            }
+                                            className="mt-1 h-4 w-4 accent-[#367c3c]"
+                                        />
+                                        <span>
+                                            <span className="block text-sm font-medium text-gray-800 dark:text-gray-100">
+                                                Visible to Employees
+                                            </span>
+                                            <span className="mt-1 block text-xs text-gray-500 dark:text-gray-400">
+                                                Allow employees to view and
+                                                download this document.
+                                            </span>
+                                        </span>
+                                    </label>
+                                </div>
+                            </div>
+
+                            {/* Upload modal footer actions. */}
+                            <div className="flex flex-col-reverse justify-end gap-2 border-t border-gray-200 p-5 sm:flex-row dark:border-gray-700">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowUploadModal(false);
+                                        uploadForm.reset();
+                                        uploadForm.clearErrors();
+                                    }}
+                                    className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-[#263329]"
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    disabled={uploadForm.processing}
+                                    className="rounded-lg bg-[#367c3c] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#28632e] disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    {uploadForm.processing
+                                        ? "Uploading..."
+                                        : "Upload Document"}
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}

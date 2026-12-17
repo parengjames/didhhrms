@@ -61,7 +61,7 @@ class User extends Authenticatable
     // Emloyee Relationship -- Get the employee associated with this user account.
     public function employee(): BelongsTo
     {
-        return $this->belongsTo(Employee::class);
+        return $this->belongsTo(Employee::class, 'employee_id');
     }
 
     //Relationships -- Get the user who approved this account.
