@@ -130,6 +130,19 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/user-management', [UserManagementController::class, 'index'])
         ->name('user-management.index');
 
+    // Approve a pending employee account.
+    Route::patch('/user-management/{user}/approve', [UserManagementController::class, 'approve'])
+        ->name('user-management.approve');
+
+    // Deactivate an active employee account.
+    Route::patch('/user-management/{user}/deactivate', [UserManagementController::class, 'deactivate'])
+        ->name('user-management.deactivate');
+
+    // Reactivate an inactive employee account.
+    Route::patch('/user-management/{user}/reactivate', [UserManagementController::class, 'reactivate'])
+        ->name('user-management.reactivate');
+
+
     Route::middleware([EnsureAccountIsActive::class])->group(function () {
         Route::inertia('/configurations', 'configurations/Index')
             ->name('configurations.index');

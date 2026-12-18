@@ -1,3 +1,4 @@
+
 import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
@@ -6,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { store } from '@/routes/register';
 
 export default function Register() {
     return (
@@ -21,19 +21,60 @@ export default function Register() {
             >
                 {({ processing, errors }) => (
                     <div className="grid gap-6">
-                        {/* Full Name */}
+
+                        {/* First Name */}
                         <div className="grid gap-2">
-                            <Label htmlFor="name">Full Name</Label>
+                            <Label htmlFor="first_name">First Name</Label>
                             <Input
-                                id="name"
+                                id="first_name"
                                 type="text"
-                                name="name"
+                                name="first_name"
                                 required
                                 autoFocus
-                                autoComplete="name"
-                                placeholder="Enter your full name"
+                                autoComplete="given-name"
+                                placeholder="Enter your first name"
                             />
-                            <InputError message={errors.name} />
+                            <InputError message={errors.first_name} />
+                        </div>
+
+                        {/* Middle Name */}
+                        <div className="grid gap-2">
+                            <Label htmlFor="middle_name">Middle Name (Optional)</Label>
+                            <Input
+                                id="middle_name"
+                                type="text"
+                                name="middle_name"
+                                autoComplete="additional-name"
+                                placeholder="Enter your middle name"
+                            />
+                            <InputError message={errors.middle_name} />
+                        </div>
+
+                        {/* Last Name */}
+                        <div className="grid gap-2">
+                            <Label htmlFor="last_name">Last Name</Label>
+                            <Input
+                                id="last_name"
+                                type="text"
+                                name="last_name"
+                                required
+                                autoComplete="family-name"
+                                placeholder="Enter your last name"
+                            />
+                            <InputError message={errors.last_name} />
+                        </div>
+
+                        {/* Employee ID */}
+                        <div className="grid gap-2">
+                            <Label htmlFor="employee_id">Employee ID</Label>
+                            <Input
+                                id="employee_id"
+                                type="text"
+                                name="employee_id"
+                                required
+                                placeholder="Enter your official Employee ID"
+                            />
+                            <InputError message={errors.employee_id} />
                         </div>
 
                         {/* Email */}
@@ -75,6 +116,7 @@ export default function Register() {
                                 autoComplete="new-password"
                                 placeholder="Confirm your password"
                             />
+                            <InputError message={errors.password_confirmation} />
                         </div>
 
                         {/* Submit */}

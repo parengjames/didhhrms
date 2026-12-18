@@ -13,6 +13,10 @@ use Inertia\Inertia;
 use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use App\Actions\Fortify\CreateNewUser;
+use App\Models\User;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
+
 
 class FortifyServiceProvider extends ServiceProvider
 {
@@ -32,6 +36,28 @@ class FortifyServiceProvider extends ServiceProvider
         $this->configureActions();
         $this->configureViews();
         $this->configureRateLimiting();
+
+        // Authenticate only accounts with active status and valid credentials.
+        Fortify::authenticateUsing(function (Request $request) {
+            $user = User::where(
+                Fortify::username(),
+                $request->input(Fortify::username())
+            )->first();
+
+            // Validate credentials and provide a specific message for disabled accounts.
+            if (! $user || ! Hash::check($request->password, $user->password)) {
+                return null;
+            }
+
+            // Reject accounts that are not active.
+            if ($user->account_status !== User::STATUS_ACTIVE) {
+                throw ValidationException::withMessages([
+                    Fortify::username() => 'Your account is disabled. Please contact HR for assistance.',
+                ]);
+            }
+
+            return $user;
+        });
     }
 
     /**
@@ -41,7 +67,6 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
-
     }
 
     /**
@@ -49,24 +74,22 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureViews(): void
     {
-        Fortify::registerView(fn () => Inertia::render('auth/register'));
-        
-        Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
+        Fortify::registerView(fn() => Inertia::render('auth/register'));
+
+        Fortify::loginView(fn(Request $request) => Inertia::render('auth/login', [
             'canResetPassword' => Features::enabled(Features::resetPasswords()),
             'status' => $request->session()->get('status'),
         ]));
 
-        Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [
+        Fortify::resetPasswordView(fn(Request $request) => Inertia::render('auth/reset-password', [
             'email' => $request->email,
             'token' => $request->route('token'),
             'passwordRules' => Password::defaults()->toPasswordRulesString(),
         ]));
 
-        Fortify::requestPasswordResetLinkView(fn (Request $request) => Inertia::render('auth/forgot-password', [
+        Fortify::requestPasswordResetLinkView(fn(Request $request) => Inertia::render('auth/forgot-password', [
             'status' => $request->session()->get('status'),
         ]));
-
-        
     }
 
     /**
@@ -76,10 +99,9 @@ class FortifyServiceProvider extends ServiceProvider
     {
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())) . '|' . $request->ip());
 
             return Limit::perMinute(5)->by($throttleKey);
         });
-
     }
 }

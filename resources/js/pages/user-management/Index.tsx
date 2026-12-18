@@ -1,4 +1,3 @@
-
 import { Head, Link, router } from "@inertiajs/react";
 import { useEffect, useRef, useState } from "react";
 import { Search } from "lucide-react";
@@ -9,6 +8,13 @@ interface User {
     name: string;
     email: string;
     employee_id: number | null;
+    employee: {
+        id: number;
+        employee_id: string;
+        first_name: string;
+        middle_name: string | null;
+        last_name: string;
+    } | null;
     role: string;
     account_status: string;
 }
@@ -50,9 +56,16 @@ export default function UserManagementIndex({
     const [search, setSearch] = useState(filters.search ?? "");
     const [role, setRole] = useState(filters.role ?? "");
     const [accountStatus, setAccountStatus] = useState(
-        filters.account_status ?? "",
+        filters.account_status ?? ""
     );
     const isFirstRender = useRef(true);
+
+    // Store the selected account for the Manage Account modal.
+    const [selectedUser, setSelectedUser] = useState<User | null>(null);
+    // Track the account action awaiting confirmation.
+    const [confirmAction, setConfirmAction] = useState<
+        "approve" | "deactivate" | "reactivate" | null
+    >(null);
 
     // Apply server-side search and filtering with debounce.
     useEffect(() => {
@@ -73,7 +86,7 @@ export default function UserManagementIndex({
                     preserveState: true,
                     preserveScroll: true,
                     replace: true,
-                },
+                }
             );
         }, 300);
 
@@ -129,7 +142,9 @@ export default function UserManagementIndex({
                             {/* Filter by Role */}
                             <select
                                 value={role}
-                                onChange={(event) => setRole(event.target.value)}
+                                onChange={(event) =>
+                                    setRole(event.target.value)
+                                }
                                 className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-700 dark:border-gray-600 dark:bg-[#202720] dark:text-white"
                             >
                                 <option value="">All Roles</option>
@@ -167,7 +182,9 @@ export default function UserManagementIndex({
                                     <th className="px-6 py-3">Email</th>
                                     <th className="px-6 py-3">Employee ID</th>
                                     <th className="px-6 py-3">Role</th>
-                                    <th className="px-6 py-3">Account Status</th>
+                                    <th className="px-6 py-3">
+                                        Account Status
+                                    </th>
                                     <th className="px-6 py-3">Action</th>
                                 </tr>
                             </thead>
@@ -188,11 +205,14 @@ export default function UserManagementIndex({
                                             </td>
 
                                             <td className="px-6 py-4 text-gray-600 dark:text-gray-300">
-                                                {user.employee_id ?? "—"}
+                                                {user.employee?.employee_id ??
+                                                    "—"}
                                             </td>
 
                                             <td className="px-6 py-4 text-gray-700 dark:text-gray-200">
-                                                {user.role.replace("_", " ").toUpperCase()}
+                                                {user.role
+                                                    .replace("_", " ")
+                                                    .toUpperCase()}
                                             </td>
 
                                             <td className="px-6 py-4">
@@ -202,12 +222,16 @@ export default function UserManagementIndex({
                                             </td>
 
                                             <td className="px-6 py-4">
-                                                <Link
-                                                    href={`/user-management/${user.id}`}
+                                                {/* Open the selected account in the Manage Account modal. */}
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setSelectedUser(user)
+                                                    }
                                                     className="font-medium text-[#367c3c] hover:underline dark:text-green-400"
                                                 >
                                                     Manage
-                                                </Link>
+                                                </button>
                                             </td>
                                         </tr>
                                     ))
@@ -241,8 +265,8 @@ export default function UserManagementIndex({
                                         link.active
                                             ? "bg-[#367c3c] text-white"
                                             : link.url
-                                              ? "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-[#263329] dark:text-gray-200"
-                                              : "cursor-not-allowed bg-gray-50 text-gray-400 dark:bg-[#202720] dark:text-gray-500"
+                                            ? "bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-[#263329] dark:text-gray-200"
+                                            : "cursor-not-allowed bg-gray-50 text-gray-400 dark:bg-[#202720] dark:text-gray-500"
                                     }`}
                                 >
                                     <span
@@ -256,6 +280,201 @@ export default function UserManagementIndex({
                     </div>
                 </div>
             </div>
+
+            {/* Manage Account Modal */}
+            {selectedUser && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+                    <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl dark:bg-[#171b18]">
+                        {/* Modal Header */}
+                        <div className="mb-6 flex items-center justify-between">
+                            <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+                                Manage Account
+                            </h2>
+
+                            <button
+                                type="button"
+                                onClick={() => setSelectedUser(null)}
+                                className="text-2xl text-gray-400 hover:text-gray-700 dark:hover:text-white"
+                            >
+                                &times;
+                            </button>
+                        </div>
+
+                        {/* Account Information */}
+                        <div className="space-y-4">
+                            <div>
+                                <p className="text-xs text-gray-500">
+                                    Employee ID
+                                </p>
+                                <p className="font-medium text-gray-900 dark:text-white">
+                                    {selectedUser.employee?.employee_id ?? "—"}
+                                </p>
+                            </div>
+
+                            <div>
+                                <p className="text-xs text-gray-500">
+                                    Full Name
+                                </p>
+                                <p className="font-medium text-gray-900 dark:text-white">
+                                    {selectedUser.employee
+                                        ? [
+                                              selectedUser.employee.first_name,
+                                              selectedUser.employee.middle_name,
+                                              selectedUser.employee.last_name,
+                                          ]
+                                              .filter(Boolean)
+                                              .join(" ")
+                                        : selectedUser.name}
+                                </p>
+                            </div>
+
+                            <div>
+                                <p className="text-xs text-gray-500">
+                                    Email Address
+                                </p>
+                                <p className="font-medium text-gray-900 dark:text-white">
+                                    {selectedUser.email}
+                                </p>
+                            </div>
+
+                            <div>
+                                <p className="text-xs text-gray-500">
+                                    Account Role
+                                </p>
+                                <p className="font-medium text-gray-900 dark:text-white">
+                                    {selectedUser.role
+                                        .replace("_", " ")
+                                        .toUpperCase()}
+                                </p>
+                            </div>
+
+                            <div>
+                                <p className="text-xs text-gray-500">
+                                    Account Status
+                                </p>
+                                <p className="font-medium text-gray-900 dark:text-white">
+                                    {selectedUser.account_status.toUpperCase()}
+                                </p>
+                            </div>
+                        </div>
+
+                        {/* Modal Footer with Account Actions */}
+                        <div className="mt-8 flex justify-end gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setSelectedUser(null)}
+                                className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-[#263329]"
+                            >
+                                Close
+                            </button>
+
+                            {/* Show approval action for pending accounts. */}
+                            {selectedUser.account_status === "pending" && (
+                                <button
+                                    type="button"
+                                    onClick={() => setConfirmAction("approve")}
+                                    className="rounded-lg bg-[#367c3c] px-4 py-2 text-sm font-medium text-white hover:bg-[#2d6632]"
+                                >
+                                    Approve Account
+                                </button>
+                            )}
+
+                            {/* Show deactivation action for active accounts. */}
+                            {selectedUser.account_status === "active" && (
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setConfirmAction("deactivate")
+                                    }
+                                    className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
+                                >
+                                    Deactivate Account
+                                </button>
+                            )}
+
+                            {/* Show reactivation action for inactive accounts. */}
+                            {selectedUser.account_status === "inactive" && (
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setConfirmAction("reactivate")
+                                    }
+                                    className="rounded-lg bg-[#367c3c] px-4 py-2 text-sm font-medium text-white hover:bg-[#2d6632]"
+                                >
+                                    Reactivate Account
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Account Action Confirmation Modal */}
+            {confirmAction && selectedUser && (
+                <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/60 p-4">
+                    <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-[#171b18]">
+                        {/* Confirmation Modal Header */}
+                        <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                            {confirmAction === "approve"
+                                ? "Approve Account?"
+                                : confirmAction === "deactivate"
+                                ? "Deactivate Account?"
+                                : "Reactivate Account?"}
+                        </h2>
+
+                        {/* Confirmation Message */}
+                        <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">
+                            {confirmAction === "approve"
+                                ? `Are you sure you want to approve ${selectedUser.name}'s account?`
+                                : confirmAction === "deactivate"
+                                ? `Are you sure you want to deactivate ${selectedUser.name}'s account? They will lose access to the HRMS.`
+                                : `Are you sure you want to reactivate ${selectedUser.name}'s account?`}
+                        </p>
+
+                        {/* Confirmation Modal Actions */}
+                        <div className="mt-6 flex justify-end gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setConfirmAction(null)}
+                                className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-[#263329]"
+                            >
+                                Cancel
+                            </button>
+
+                            <button
+                                type="button"
+                                // Submit the selected account action to Laravel.
+                                onClick={() => {
+                                    const actionUrls = {
+                                        approve: "approve",
+                                        deactivate: "deactivate",
+                                        reactivate: "reactivate",
+                                    };
+
+                                    router.patch(
+                                        `/user-management/${selectedUser.id}/${actionUrls[confirmAction]}`,
+                                        {},
+                                        {
+                                            preserveScroll: true,
+                                            onSuccess: () => {
+                                                setConfirmAction(null);
+                                                setSelectedUser(null);
+                                            },
+                                        }
+                                    );
+                                }}
+                                className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${
+                                    confirmAction === "deactivate"
+                                        ? "bg-red-600 hover:bg-red-700"
+                                        : "bg-[#367c3c] hover:bg-[#2d6632]"
+                                }`}
+                            >
+                                Confirm
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </>
     );
 }
