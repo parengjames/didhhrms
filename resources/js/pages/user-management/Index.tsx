@@ -1,6 +1,6 @@
-import { Head, Link, router } from "@inertiajs/react";
+import { Head, Link, router, usePage } from "@inertiajs/react";
 import { useEffect, useRef, useState } from "react";
-import { Search } from "lucide-react";
+import { Search, Trash2 } from "lucide-react";
 
 // Define the user account information returned by Laravel.
 interface User {
@@ -34,6 +34,12 @@ interface UserPaginator {
     total: number;
 }
 
+// Define the flash messages shared by Laravel.
+interface FlashMessages {
+    success?: string | null;
+    error?: string | null;
+}
+
 // Define the page properties received from Laravel.
 interface Props {
     users: UserPaginator;
@@ -52,6 +58,8 @@ export default function UserManagementIndex({
     roles,
     statuses,
 }: Props) {
+    // Retrieve Laravel flash messages shared through Inertia.
+    const { flash } = usePage<{ flash: FlashMessages }>().props;
     // Manage search and filter values.
     const [search, setSearch] = useState(filters.search ?? "");
     const [role, setRole] = useState(filters.role ?? "");
@@ -64,8 +72,31 @@ export default function UserManagementIndex({
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
     // Track the account action awaiting confirmation.
     const [confirmAction, setConfirmAction] = useState<
-        "approve" | "deactivate" | "reactivate" | null
+        "approve" | "deactivate" | "reactivate" | "reject" | "delete" | null
     >(null);
+
+    // Store the reason for rejecting an employee account.
+    const [rejectionReason, setRejectionReason] = useState("");
+
+    // Control the Add Account modal visibility.
+    const [showAddAccountModal, setShowAddAccountModal] = useState(false);
+
+    // Automatically dismiss flash notifications after three seconds.
+    useEffect(() => {
+        if (!flash.success && !flash.error) {
+            return;
+        }
+
+        const timer = setTimeout(() => {
+            const notification = document.getElementById("flash-notification");
+
+            if (notification) {
+                notification.style.display = "none";
+            }
+        }, 3000);
+
+        return () => clearTimeout(timer);
+    }, [flash.success, flash.error]);
 
     // Apply server-side search and filtering with debounce.
     useEffect(() => {
@@ -98,14 +129,36 @@ export default function UserManagementIndex({
             <Head title="User Management" />
 
             <div className="space-y-6 p-6">
+                {/* Display Laravel flash notifications. */}
+                {(flash.success || flash.error) && (
+                    <div
+                        id="flash-notification"
+                        className={`fixed right-6 top-6 z-[100] rounded-lg px-5 py-3 text-sm font-medium text-white shadow-lg ${
+                            flash.success ? "bg-green-600" : "bg-red-600"
+                        }`}
+                    >
+                        {flash.success || flash.error}
+                    </div>
+                )}
                 {/* Page Header */}
-                <div>
-                    <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-                        User Management
-                    </h1>
-                    <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-                        Manage user accounts, roles, and account access.
-                    </p>
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
+                            User Management
+                        </h1>
+                        <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
+                            Manage user accounts, roles, and account access.
+                        </p>
+                    </div>
+
+                    {/* Open the Add Account form. */}
+                    <button
+                        type="button"
+                        onClick={() => setShowAddAccountModal(true)}
+                        className="inline-flex items-center justify-center rounded-lg bg-[#367c3c] px-4 py-2 text-sm font-medium text-white hover:bg-[#2d6632]"
+                    >
+                        + Add Account
+                    </button>
                 </div>
 
                 {/* User Table Card */}
@@ -222,16 +275,40 @@ export default function UserManagementIndex({
                                             </td>
 
                                             <td className="px-6 py-4">
-                                                {/* Open the selected account in the Manage Account modal. */}
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setSelectedUser(user)
-                                                    }
-                                                    className="font-medium text-[#367c3c] hover:underline dark:text-green-400"
-                                                >
-                                                    Manage
-                                                </button>
+                                                {/* Display account management and permanent delete actions. */}
+                                                <div className="flex items-center gap-3">
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setSelectedUser(
+                                                                user
+                                                            )
+                                                        }
+                                                        className="font-medium text-[#367c3c] hover:underline dark:text-green-400"
+                                                    >
+                                                        Manage
+                                                    </button>
+
+                                                    {user.role !==
+                                                        "superadmin" && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => {
+                                                                setSelectedUser(
+                                                                    user
+                                                                );
+                                                                setConfirmAction(
+                                                                    "delete"
+                                                                );
+                                                            }}
+                                                            className="text-red-600 hover:text-red-700 dark:text-red-400"
+                                                            title="Delete account"
+                                                            aria-label="Delete account"
+                                                        >
+                                                            <Trash2 size={17} />
+                                                        </button>
+                                                    )}
+                                                </div>
                                             </td>
                                         </tr>
                                     ))
@@ -282,7 +359,7 @@ export default function UserManagementIndex({
             </div>
 
             {/* Manage Account Modal */}
-            {selectedUser && (
+            {selectedUser && !confirmAction && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
                     <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl dark:bg-[#171b18]">
                         {/* Modal Header */}
@@ -379,6 +456,20 @@ export default function UserManagementIndex({
                                 </button>
                             )}
 
+                            {/* Show rejection action for pending accounts. */}
+                            {selectedUser.account_status === "pending" && (
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setRejectionReason("");
+                                        setConfirmAction("reject");
+                                    }}
+                                    className="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700"
+                                >
+                                    Reject Account
+                                </button>
+                            )}
+
                             {/* Show deactivation action for active accounts. */}
                             {selectedUser.account_status === "active" && (
                                 <button
@@ -419,7 +510,11 @@ export default function UserManagementIndex({
                                 ? "Approve Account?"
                                 : confirmAction === "deactivate"
                                 ? "Deactivate Account?"
-                                : "Reactivate Account?"}
+                                : confirmAction === "reactivate"
+                                ? "Reactivate Account?"
+                                : confirmAction === "delete"
+                                ? "Delete Account?"
+                                : "Reject Account?"}
                         </h2>
 
                         {/* Confirmation Message */}
@@ -427,15 +522,57 @@ export default function UserManagementIndex({
                             {confirmAction === "approve"
                                 ? `Are you sure you want to approve ${selectedUser.name}'s account?`
                                 : confirmAction === "deactivate"
-                                ? `Are you sure you want to deactivate ${selectedUser.name}'s account? They will lose access to the HRMS.`
-                                : `Are you sure you want to reactivate ${selectedUser.name}'s account?`}
+                                ? `Are you sure you want to deactivate ${selectedUser.name}'s account?`
+                                : confirmAction === "reactivate"
+                                ? `Are you sure you want to reactivate ${selectedUser.name}'s account?`
+                                : confirmAction === "delete"
+                                ? `Are you sure you want to permanently delete ${selectedUser.name}'s account? This action cannot be undone.`
+                                : `Are you sure you want to reject ${selectedUser.name}'s account? Please provide a reason below.`}
                         </p>
+
+                        {/* Require a reason when rejecting an account. */}
+                        {confirmAction === "reject" && (
+                            <div className="mt-4">
+                                <label
+                                    htmlFor="rejection_reason"
+                                    className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200"
+                                >
+                                    Rejection Reason{" "}
+                                    <span className="text-red-500">*</span>
+                                </label>
+
+                                <textarea
+                                    id="rejection_reason"
+                                    value={rejectionReason}
+                                    onChange={(event) =>
+                                        setRejectionReason(event.target.value)
+                                    }
+                                    rows={4}
+                                    maxLength={1000}
+                                    placeholder="Enter the reason for rejecting this account..."
+                                    className="w-full rounded-lg border border-gray-300 bg-white p-3 text-sm text-gray-900 outline-none focus:border-[#367c3c] focus:ring-2 focus:ring-[#367c3c]/20 dark:border-gray-600 dark:bg-[#202720] dark:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                                />
+
+                                <p className="mt-1 text-xs text-gray-500">
+                                    Maximum 1,000 characters.
+                                </p>
+                            </div>
+                        )}
 
                         {/* Confirmation Modal Actions */}
                         <div className="mt-6 flex justify-end gap-3">
                             <button
                                 type="button"
-                                onClick={() => setConfirmAction(null)}
+                                // Close the delete confirmation without opening the Manage modal.
+                                onClick={() => {
+                                    if (confirmAction === "delete") {
+                                        setConfirmAction(null);
+                                        setSelectedUser(null);
+                                        return;
+                                    }
+
+                                    setConfirmAction(null);
+                                }}
                                 className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-[#263329]"
                             >
                                 Cancel
@@ -443,33 +580,89 @@ export default function UserManagementIndex({
 
                             <button
                                 type="button"
+                                // Require a rejection reason before submission.
+                                disabled={
+                                    confirmAction === "reject" &&
+                                    !rejectionReason.trim()
+                                }
                                 // Submit the selected account action to Laravel.
                                 onClick={() => {
+                                    if (confirmAction === "reject") {
+                                        router.patch(
+                                            `/user-management/${selectedUser.id}/reject`,
+                                            {
+                                                rejection_reason:
+                                                    rejectionReason,
+                                            },
+                                            {
+                                                preserveScroll: true,
+                                                onSuccess: () => {
+                                                    setConfirmAction(null);
+                                                    setSelectedUser(null);
+                                                    setRejectionReason("");
+                                                },
+                                            }
+                                        );
+
+                                        return;
+                                    }
+
+                                    // Permanently delete the selected user account.
+                                    if (confirmAction === "delete") {
+                                        router.delete(
+                                            `/user-management/${selectedUser.id}`,
+                                            {
+                                                preserveScroll: true,
+                                                onSuccess: () => {
+                                                    setConfirmAction(null);
+                                                    setSelectedUser(null);
+                                                },
+                                            }
+                                        );
+
+                                        return;
+                                    }
+
                                     const actionUrls = {
                                         approve: "approve",
                                         deactivate: "deactivate",
                                         reactivate: "reactivate",
                                     };
 
-                                    router.patch(
-                                        `/user-management/${selectedUser.id}/${actionUrls[confirmAction]}`,
-                                        {},
-                                        {
-                                            preserveScroll: true,
-                                            onSuccess: () => {
-                                                setConfirmAction(null);
-                                                setSelectedUser(null);
-                                            },
-                                        }
-                                    );
+                                    if (
+                                        confirmAction === "approve" ||
+                                        confirmAction === "deactivate" ||
+                                        confirmAction === "reactivate"
+                                    ) {
+                                        router.patch(
+                                            `/user-management/${selectedUser.id}/${actionUrls[confirmAction]}`,
+                                            {},
+                                            {
+                                                preserveScroll: true,
+                                                onSuccess: () => {
+                                                    setConfirmAction(null);
+                                                    setSelectedUser(null);
+                                                },
+                                            }
+                                        );
+                                    }
                                 }}
-                                className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${
-                                    confirmAction === "deactivate"
+                                className={`rounded-lg px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50 ${
+                                    confirmAction === "deactivate" ||
+                                    confirmAction === "delete"
                                         ? "bg-red-600 hover:bg-red-700"
                                         : "bg-[#367c3c] hover:bg-[#2d6632]"
                                 }`}
                             >
-                                Confirm
+                                {confirmAction === "approve"
+                                    ? "Approve Account"
+                                    : confirmAction === "deactivate"
+                                    ? "Deactivate Account"
+                                    : confirmAction === "reactivate"
+                                    ? "Reactivate Account"
+                                    : confirmAction === "delete"
+                                    ? "Delete Account"
+                                    : "Reject Account"}
                             </button>
                         </div>
                     </div>

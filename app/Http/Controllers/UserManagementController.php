@@ -84,7 +84,7 @@ class UserManagementController extends Controller
     {
         // Only Superadmin and HR Admin can deactivate accounts.
         abort_unless(
-            in_array(auth()->user()->role, [
+            in_array(Auth::user()->role, [
                 User::ROLE_SUPERADMIN,
                 User::ROLE_HR_ADMIN,
             ]),
@@ -95,7 +95,7 @@ class UserManagementController extends Controller
         abort_unless($user->account_status === User::STATUS_ACTIVE, 403);
 
         // Prevent users from deactivating their own accounts.
-        abort_unless($user->id !== auth()->id(), 403);
+        abort_unless($user->id !== Auth::id(), 403);
 
         // Disable account access.
         $user->forceFill([
@@ -114,7 +114,7 @@ class UserManagementController extends Controller
     {
         // Only Superadmin and HR Admin can reactivate accounts.
         abort_unless(
-            in_array(auth()->user()->role, [
+            in_array(Auth::user()->role, [
                 User::ROLE_SUPERADMIN,
                 User::ROLE_HR_ADMIN,
             ]),
@@ -133,6 +133,69 @@ class UserManagementController extends Controller
         return redirect()->back()->with(
             'success',
             'Employee account reactivated successfully.'
+        );
+    }
+
+    // Reject a pending employee account with a recorded reason.
+    public function reject(Request $request, User $user)
+    {
+        // Only Superadmin and HR Admin can reject accounts.
+        abort_unless(
+            in_array(Auth::user()->role, [
+                User::ROLE_SUPERADMIN,
+                User::ROLE_HR_ADMIN,
+            ]),
+            403
+        );
+
+        // Only pending accounts can be rejected.
+        abort_unless(
+            $user->account_status === User::STATUS_PENDING,
+            403
+        );
+
+        // Validate the rejection reason.
+        $validated = $request->validate([
+            'rejection_reason' => ['required', 'string', 'max:1000'],
+        ]);
+
+        // Save the rejection status and reason.
+        $user->forceFill([
+            'account_status' => User::STATUS_REJECTED,
+            'rejection_reason' => $validated['rejection_reason'],
+        ])->save();
+
+        // Return with a success message.
+        return redirect()->back()->with(
+            'success',
+            'Employee account rejected successfully.'
+        );
+    }
+    // Permanently delete a user account.
+    public function destroy(User $user)
+    {
+        // Only Superadmin and HR Admin can delete accounts.
+        abort_unless(
+            in_array(Auth::user()->role, [
+                User::ROLE_SUPERADMIN,
+                User::ROLE_HR_ADMIN,
+            ]),
+            403
+        );
+
+        // Prevent administrators from deleting their own accounts.
+        abort_unless($user->id !== Auth::id(), 403);
+
+        // Prevent deletion of the primary Superadmin account.
+        abort_unless($user->role !== User::ROLE_SUPERADMIN, 403);
+
+        // Permanently delete the user account.
+        $user->delete();
+
+        // Return with a success message.
+        return redirect()->back()->with(
+            'success',
+            'User account deleted successfully.'
         );
     }
 }

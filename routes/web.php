@@ -18,6 +18,7 @@ use App\Http\Controllers\HrDocumentController;
 use App\Http\Controllers\HrDocumentCategoryController;
 use App\Http\Controllers\UserManagementController;
 
+
 Route::inertia('/', 'welcome')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
@@ -141,6 +142,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
     // Reactivate an inactive employee account.
     Route::patch('/user-management/{user}/reactivate', [UserManagementController::class, 'reactivate'])
         ->name('user-management.reactivate');
+
+    // Reject a pending employee account.
+    Route::patch('/user-management/{user}/reject', [UserManagementController::class, 'reject'])
+        ->name('user-management.reject');
+
+    // Permanently delete a user account.
+    Route::delete('/user-management/{user}', [UserManagementController::class, 'destroy'])
+        ->name('user-management.destroy');
 
 
     Route::middleware([EnsureAccountIsActive::class])->group(function () {
