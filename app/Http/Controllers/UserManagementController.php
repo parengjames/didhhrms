@@ -7,6 +7,10 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Illuminate\Support\Facades\Auth;
+// Import the Employee model for employee ID verification.
+use App\Models\Employee;
+// Import secure password generation utilities.
+use Illuminate\Support\Str;
 
 class UserManagementController extends Controller
 {
@@ -37,12 +41,17 @@ class UserManagementController extends Controller
         return Inertia::render('user-management/Index', [
             'users' => $users,
             'filters' => $request->only('search', 'role', 'account_status'),
-            'roles' => [
-                'superadmin',
-                'hr_admin',
-                'hr_staff',
-                'employee',
-            ],
+            // Provide only the roles the logged-in administrator can assign.
+            'roles' => Auth::user()->role === User::ROLE_SUPERADMIN
+                ? [
+                    User::ROLE_HR_ADMIN,
+                    User::ROLE_HR_STAFF,
+                    User::ROLE_EMPLOYEE,
+                ]
+                : [
+                    User::ROLE_HR_STAFF,
+                    User::ROLE_EMPLOYEE,
+                ],
             'statuses' => [
                 'pending',
                 'active',
@@ -77,6 +86,125 @@ class UserManagementController extends Controller
 
         // Return to User Management with a success message.
         return redirect()->back()->with('success', 'Employee account approved successfully.');
+    }
+
+    // Create a user account linked to an existing employee record.
+    public function store(Request $request)
+    {
+        // Only Superadmin and HR Admin can create accounts.
+        abort_unless(
+            in_array(Auth::user()->role, [
+                User::ROLE_SUPERADMIN,
+                User::ROLE_HR_ADMIN,
+            ]),
+            403
+        );
+
+        // Define which roles the current administrator can assign.
+        $allowedRoles = Auth::user()->role === User::ROLE_SUPERADMIN
+            ? [
+                User::ROLE_HR_ADMIN,
+                User::ROLE_HR_STAFF,
+                User::ROLE_EMPLOYEE,
+            ]
+            : [
+                User::ROLE_HR_STAFF,
+                User::ROLE_EMPLOYEE,
+            ];
+
+        // Validate the submitted account details.
+        $validated = $request->validate([
+            'employee_id' => ['required', 'string', 'exists:employees,employee_id'],
+            'email' => ['required', 'email', 'max:255', 'unique:users,email'],
+            'role' => ['required', 'string', 'in:' . implode(',', $allowedRoles)],
+        ]);
+
+        // Retrieve the existing employee record.
+        $employee = \App\Models\Employee::where(
+            'employee_id',
+            $validated['employee_id']
+        )->firstOrFail();
+
+        // Prevent an employee from having multiple user accounts.
+        abort_if($employee->user()->exists(), 422, 'This employee already has a user account.');
+
+        // Generate a secure temporary password.
+        $temporaryPassword = \Illuminate\Support\Str::random(5);
+
+        // Create the account using the employee's official name.
+        $user = User::create([
+            'name' => trim(implode(' ', array_filter([
+                $employee->first_name,
+                $employee->middle_name,
+                $employee->last_name,
+            ]))),
+            'email' => $validated['email'],
+            'password' => $temporaryPassword,
+            'employee_id' => $employee->id,
+        ]);
+
+        // Assign the role, activate the account, and require a password change on first login.
+        $user->forceFill([
+            'role' => $validated['role'],
+            'account_status' => User::STATUS_ACTIVE,
+            'approved_by' => Auth::id(),
+            'approved_at' => now(),
+            'must_change_password' => true,
+        ])->save();
+
+        // Return the success message and temporary password through session flash data.
+        return redirect()->back()
+            ->with('success', 'User account created successfully.')
+            ->with('temporary_password', $temporaryPassword);
+    }
+
+    // Look up an existing employee using the official Employee ID.
+    public function lookupEmployee(Request $request)
+    {
+        // Only Superadmin and HR Admin can look up employees for account creation.
+        abort_unless(
+            in_array(Auth::user()->role, [
+                User::ROLE_SUPERADMIN,
+                User::ROLE_HR_ADMIN,
+            ]),
+            403
+        );
+
+        // Validate the submitted Employee ID.
+        $validated = $request->validate([
+            'employee_id' => ['required', 'string'],
+        ]);
+
+        // Find the matching employee record.
+        $employee = Employee::where(
+            'employee_id',
+            $validated['employee_id']
+        )->first();
+
+        // Return an error if the Employee ID does not exist.
+        if (! $employee) {
+            return response()->json([
+                'message' => 'Employee ID not found.',
+            ], 404);
+        }
+
+        // Prevent linking an employee who already has an account.
+        if ($employee->user()->exists()) {
+            return response()->json([
+                'message' => 'This employee already has a user account.',
+            ], 422);
+        }
+
+        // Return the official employee details.
+        return response()->json([
+            'employee' => [
+                'id' => $employee->id,
+                'employee_id' => $employee->employee_id,
+                'first_name' => $employee->first_name,
+                'middle_name' => $employee->middle_name,
+                'last_name' => $employee->last_name,
+            ],
+        ]);
     }
 
     // Deactivate an active employee account.

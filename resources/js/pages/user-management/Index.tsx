@@ -1,4 +1,4 @@
-import { Head, Link, router, usePage } from "@inertiajs/react";
+import { Head, Link, router, useForm, usePage } from "@inertiajs/react";
 import { useEffect, useRef, useState } from "react";
 import { Search, Trash2 } from "lucide-react";
 
@@ -38,6 +38,7 @@ interface UserPaginator {
 interface FlashMessages {
     success?: string | null;
     error?: string | null;
+    temporary_password?: string | null;
 }
 
 // Define the page properties received from Laravel.
@@ -81,9 +82,110 @@ export default function UserManagementIndex({
     // Control the Add Account modal visibility.
     const [showAddAccountModal, setShowAddAccountModal] = useState(false);
 
-    // Automatically dismiss flash notifications after three seconds.
+    // Manage the Add Account form fields and submission.
+    const addAccountForm = useForm({
+        employee_id: "",
+        email: "",
+        role: "employee",
+    });
+
+    // Store the employee details returned by the Employee ID lookup.
+    const [employeeLookup, setEmployeeLookup] = useState<{
+        id: number;
+        employee_id: string;
+        first_name: string;
+        middle_name: string | null;
+        last_name: string;
+    } | null>(null);
+
+    // Store Employee ID lookup errors for inline display.
+    const [employeeLookupError, setEmployeeLookupError] = useState("");
+
+    // Verify an Employee ID and display errors directly below the field.
+    const handleEmployeeLookup = async () => {
+        setEmployeeLookup(null);
+        setEmployeeLookupError("");
+
+        if (!addAccountForm.data.employee_id.trim()) {
+            setEmployeeLookupError("Please enter an Employee ID.");
+            return;
+        }
+
+        try {
+            const response = await fetch("/user-management/lookup-employee", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json",
+                    "X-CSRF-TOKEN":
+                        document.querySelector<HTMLMetaElement>(
+                            'meta[name="csrf-token"]'
+                        )?.content ?? "",
+                },
+                body: JSON.stringify({
+                    employee_id: addAccountForm.data.employee_id,
+                }),
+            });
+
+            const data = await response.json();
+
+            // Handle an Employee ID that does not exist.
+            if (response.status === 404) {
+                setEmployeeLookupError(
+                    "Employee ID does not match any existing employee record."
+                );
+                return;
+            }
+
+            // Handle an Employee ID that already has an account.
+            if (response.status === 422) {
+                setEmployeeLookupError("This employee already has an account.");
+                return;
+            }
+
+            // Handle other lookup errors.
+            if (!response.ok) {
+                setEmployeeLookupError(
+                    data.message ||
+                        "Unable to verify Employee ID. Please try again."
+                );
+                return;
+            }
+
+            // Save the verified employee details.
+            setEmployeeLookup(data.employee);
+        } catch {
+            setEmployeeLookupError("Something went wrong. Please try again.");
+        }
+    };
+
+    // Submit the new user account to Laravel.
+    const handleAddAccount = (event: React.FormEvent) => {
+        event.preventDefault();
+
+        if (!employeeLookup) {
+            alert("Please verify a valid Employee ID first.");
+            return;
+        }
+
+        addAccountForm.post("/user-management", {
+            preserveScroll: true,
+            onSuccess: () => {
+                setShowAddAccountModal(false);
+                addAccountForm.reset();
+                setEmployeeLookup(null);
+            },
+        });
+    };
+
+    // Automatically dismiss ordinary flash notifications after three seconds.
     useEffect(() => {
         if (!flash.success && !flash.error) {
+            return;
+        }
+
+        // Keep the notification visible while a temporary password is displayed.
+        if (flash.temporary_password) {
             return;
         }
 
@@ -96,7 +198,7 @@ export default function UserManagementIndex({
         }, 3000);
 
         return () => clearTimeout(timer);
-    }, [flash.success, flash.error]);
+    }, [flash.success, flash.error, flash.temporary_password]);
 
     // Apply server-side search and filtering with debounce.
     useEffect(() => {
@@ -129,15 +231,49 @@ export default function UserManagementIndex({
             <Head title="User Management" />
 
             <div className="space-y-6 p-6">
-                {/* Display Laravel flash notifications. */}
+                {/* Display Laravel flash notifications and temporary credentials. */}
                 {(flash.success || flash.error) && (
                     <div
                         id="flash-notification"
-                        className={`fixed right-6 top-6 z-[100] rounded-lg px-5 py-3 text-sm font-medium text-white shadow-lg ${
+                        className={`fixed right-6 top-6 z-[100] max-w-sm rounded-lg px-5 py-4 text-sm text-white shadow-lg ${
                             flash.success ? "bg-green-600" : "bg-red-600"
                         }`}
                     >
-                        {flash.success || flash.error}
+                        <p className="font-semibold">
+                            {flash.success || flash.error}
+                        </p>
+
+                        {/* Display the generated temporary password after account creation. */}
+                        {flash.temporary_password && (
+                            <div className="mt-3 rounded-lg bg-white/10 p-3">
+                                <p className="mb-2 text-xs font-medium">
+                                    Temporary Password
+                                </p>
+
+                                <div className="flex items-center gap-2">
+                                    <code className="flex-1 break-all font-mono">
+                                        {flash.temporary_password}
+                                    </code>
+
+                                    <button
+                                        type="button"
+                                        onClick={() =>
+                                            navigator.clipboard.writeText(
+                                                flash.temporary_password!
+                                            )
+                                        }
+                                        className="shrink-0 rounded-md bg-white px-3 py-1.5 text-xs font-semibold text-green-700 hover:bg-gray-100"
+                                    >
+                                        Copy
+                                    </button>
+                                </div>
+
+                                <p className="mt-2 text-xs">
+                                    Provide this password securely to the
+                                    employee.
+                                </p>
+                            </div>
+                        )}
                     </div>
                 )}
                 {/* Page Header */}
@@ -496,6 +632,200 @@ export default function UserManagementIndex({
                                 </button>
                             )}
                         </div>
+                    </div>
+                </div>
+            )}
+
+            {/* Add Account Modal */}
+            {showAddAccountModal && (
+                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 p-4">
+                    <div className="w-full max-w-lg rounded-xl bg-white p-6 shadow-xl dark:bg-[#171b18]">
+                        {/* Add Account Modal Header */}
+                        <div className="mb-6 flex items-center justify-between">
+                            <h2 className="text-xl font-bold text-gray-900 dark:text-white">
+                                Add User Account
+                            </h2>
+
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setShowAddAccountModal(false);
+                                    addAccountForm.reset();
+                                    addAccountForm.clearErrors();
+                                    setEmployeeLookup(null);
+                                }}
+                                className="text-2xl text-gray-400 hover:text-gray-700 dark:hover:text-white"
+                            >
+                                &times;
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleAddAccount} className="space-y-5">
+                            {/* Employee ID Verification */}
+                            <div>
+                                <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">
+                                    Employee ID{" "}
+                                    <span className="text-red-500">*</span>
+                                </label>
+
+                                <div className="flex gap-2">
+                                    <input
+                                        type="text"
+                                        value={addAccountForm.data.employee_id}
+                                        onChange={(e) => {
+                                            addAccountForm.setData(
+                                                "employee_id",
+                                                e.target.value
+                                            );
+                                            setEmployeeLookup(null);
+                                            setEmployeeLookupError("");
+                                        }}
+                                        placeholder="Enter official Employee ID"
+                                        className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#367c3c] dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                    />
+
+                                    <button
+                                        type="button"
+                                        onClick={handleEmployeeLookup}
+                                        className="rounded-lg bg-[#367c3c] px-4 py-2 text-sm font-medium text-white hover:bg-[#2d6632]"
+                                    >
+                                        Verify
+                                    </button>
+                                </div>
+
+                                {/* Display Employee ID lookup errors inline. */}
+                                {employeeLookupError && (
+                                    <p className="mt-1 text-sm text-red-600">
+                                        {employeeLookupError}
+                                    </p>
+                                )}
+
+                                {addAccountForm.errors.employee_id && (
+                                    <p className="mt-1 text-sm text-red-500">
+                                        {addAccountForm.errors.employee_id}
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* Verified Employee Information */}
+                            {employeeLookup && (
+                                <div className="rounded-lg border border-green-200 bg-green-50 p-4 dark:border-green-900 dark:bg-green-900/20">
+                                    <p className="mb-1 text-xs font-medium text-green-700 dark:text-green-400">
+                                        Employee Verified
+                                    </p>
+
+                                    <p className="font-semibold text-gray-900 dark:text-white">
+                                        {[
+                                            employeeLookup.first_name,
+                                            employeeLookup.middle_name,
+                                            employeeLookup.last_name,
+                                        ]
+                                            .filter(Boolean)
+                                            .join(" ")}
+                                    </p>
+
+                                    <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">
+                                        Employee ID:{" "}
+                                        {employeeLookup.employee_id}
+                                    </p>
+                                </div>
+                            )}
+
+                            {/* Email Address */}
+                            <div>
+                                <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">
+                                    Email Address{" "}
+                                    <span className="text-red-500">*</span>
+                                </label>
+
+                                <input
+                                    type="email"
+                                    value={addAccountForm.data.email}
+                                    onChange={(event) =>
+                                        addAccountForm.setData(
+                                            "email",
+                                            event.target.value
+                                        )
+                                    }
+                                    placeholder="Enter email address"
+                                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#367c3c] dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                />
+
+                                {addAccountForm.errors.email && (
+                                    <p className="mt-1 text-sm text-red-500">
+                                        {addAccountForm.errors.email}
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* Account Role */}
+                            <div>
+                                <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-200">
+                                    Account Role{" "}
+                                    <span className="text-red-500">*</span>
+                                </label>
+
+                                <select
+                                    value={addAccountForm.data.role}
+                                    onChange={(event) =>
+                                        addAccountForm.setData(
+                                            "role",
+                                            event.target.value
+                                        )
+                                    }
+                                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-[#367c3c] dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                >
+                                    {roles.map((item) => (
+                                        <option key={item} value={item}>
+                                            {item
+                                                .replace("_", " ")
+                                                .toUpperCase()}
+                                        </option>
+                                    ))}
+                                </select>
+
+                                {addAccountForm.errors.role && (
+                                    <p className="mt-1 text-sm text-red-500">
+                                        {addAccountForm.errors.role}
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* Temporary Password Information */}
+                            <div className="rounded-lg bg-gray-50 p-3 text-sm text-gray-600 dark:bg-[#202720] dark:text-gray-300">
+                                A secure temporary password will be generated
+                                automatically after account creation.
+                            </div>
+
+                            {/* Add Account Form Actions */}
+                            <div className="flex justify-end gap-3 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setShowAddAccountModal(false);
+                                        addAccountForm.reset();
+                                        addAccountForm.clearErrors();
+                                        setEmployeeLookup(null);
+                                    }}
+                                    className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-[#263329]"
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    disabled={
+                                        !employeeLookup ||
+                                        addAccountForm.processing
+                                    }
+                                    className="rounded-lg bg-[#367c3c] px-4 py-2 text-sm font-medium text-white hover:bg-[#2d6632] disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    {addAccountForm.processing
+                                        ? "Creating..."
+                                        : "Create Account"}
+                                </button>
+                            </div>
+                        </form>
                     </div>
                 </div>
             )}

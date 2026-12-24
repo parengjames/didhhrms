@@ -17,11 +17,30 @@ use App\Http\Controllers\EmployeeFileController;
 use App\Http\Controllers\HrDocumentController;
 use App\Http\Controllers\HrDocumentCategoryController;
 use App\Http\Controllers\UserManagementController;
-
+use App\Http\Controllers\FirstLoginPasswordController;
 
 Route::inertia('/', 'welcome')->name('home');
 
-Route::middleware(['auth', 'verified'])->group(function () {
+// Require first-login password changes across authenticated HRMS routes.
+Route::middleware([
+    'auth',
+    'verified',
+    'password.change.required',
+])->group(function () {
+
+    // First-login password change routes.
+    Route::middleware(['password.change.required'])->group(function () {
+        Route::get('/first-login/change-password', [
+            FirstLoginPasswordController::class,
+            'edit',
+        ])->name('first-login.password.change');
+
+        Route::post('/first-login/change-password', [
+            FirstLoginPasswordController::class,
+            'update',
+        ])->name('first-login.password.update');
+    });
+
     Route::middleware(['auth', EnsureAccountIsActive::class, 'verified'])->group(function () {
         Route::inertia('dashboard', 'dashboard')->name('dashboard');
     });
@@ -151,6 +170,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::delete('/user-management/{user}', [UserManagementController::class, 'destroy'])
         ->name('user-management.destroy');
 
+    // Look up an employee using the official Employee ID.
+    Route::post('/user-management/lookup-employee', [UserManagementController::class, 'lookupEmployee'])
+        ->name('user-management.lookup-employee');
+
+    // Create a new user account.
+    Route::post('/user-management', [UserManagementController::class, 'store'])
+        ->name('user-management.store');
 
     Route::middleware([EnsureAccountIsActive::class])->group(function () {
         Route::inertia('/configurations', 'configurations/Index')
