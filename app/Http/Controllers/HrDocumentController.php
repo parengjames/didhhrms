@@ -59,13 +59,6 @@ class HrDocumentController extends Controller
             'documents' => $documents,
             'categories' => HrDocumentCategory::orderBy('name')->get(['id', 'name']),
             'filters' => $request->only('search', 'category_id'),
-
-            // Pass the authenticated user's role to the document management page.
-            'auth' => [
-                'user' => [
-                    'role' => $request->user()->role,
-                ],
-            ],
         ]);
     }
 

@@ -73,7 +73,13 @@ export default function UserManagementIndex({
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
     // Track the account action awaiting confirmation.
     const [confirmAction, setConfirmAction] = useState<
-        "approve" | "deactivate" | "reactivate" | "reject" | "delete" | null
+        | "approve"
+        | "deactivate"
+        | "reactivate"
+        | "reject"
+        | "delete"
+        | "reset-password"
+        | null
     >(null);
 
     // Store the reason for rejecting an employee account.
@@ -88,6 +94,19 @@ export default function UserManagementIndex({
         email: "",
         role: "employee",
     });
+
+    // Manage the Role Change form fields and submission.
+    const roleForm = useForm({
+        role: "",
+    });
+
+    // Pre-fill the Role Change form with the selected user's current role.
+    useEffect(() => {
+        if (selectedUser) {
+            roleForm.setData("role", selectedUser.role);
+            roleForm.clearErrors();
+        }
+    }, [selectedUser]);
 
     // Store the employee details returned by the Employee ID lookup.
     const [employeeLookup, setEmployeeLookup] = useState<{
@@ -550,15 +569,70 @@ export default function UserManagementIndex({
                                 </p>
                             </div>
 
-                            <div>
-                                <p className="text-xs text-gray-500">
+                            <div className="space-y-2">
+                                <label
+                                    htmlFor="account-role"
+                                    className="text-xs font-medium text-gray-500"
+                                >
                                     Account Role
-                                </p>
-                                <p className="font-medium text-gray-900 dark:text-white">
-                                    {selectedUser.role
-                                        .replace("_", " ")
-                                        .toUpperCase()}
-                                </p>
+                                </label>
+
+                                <select
+                                    id="account-role"
+                                    value={roleForm.data.role}
+                                    onChange={(event) =>
+                                        roleForm.setData(
+                                            "role",
+                                            event.target.value
+                                        )
+                                    }
+                                    className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-[#202720] dark:text-white"
+                                >
+                                    <option value={selectedUser.role}>
+                                        {selectedUser.role
+                                            .replace("_", " ")
+                                            .toUpperCase()}
+                                    </option>
+
+                                    {roles
+                                        .filter(
+                                            (item) => item !== selectedUser.role
+                                        )
+                                        .map((item) => (
+                                            <option key={item} value={item}>
+                                                {item
+                                                    .replace("_", " ")
+                                                    .toUpperCase()}
+                                            </option>
+                                        ))}
+                                </select>
+
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        roleForm.patch(
+                                            `/user-management/${selectedUser.id}/role`,
+                                            {
+                                                preserveScroll: true,
+                                            }
+                                        )
+                                    }
+                                    disabled={
+                                        roleForm.processing ||
+                                        roleForm.data.role === selectedUser.role
+                                    }
+                                    className="rounded-lg bg-[#367c3c] px-4 py-2 text-sm font-medium text-white hover:bg-[#2d6632] disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                    {roleForm.processing
+                                        ? "Saving..."
+                                        : "Save Role"}
+                                </button>
+
+                                {roleForm.errors.role && (
+                                    <p className="text-sm text-red-500">
+                                        {roleForm.errors.role}
+                                    </p>
+                                )}
                             </div>
 
                             <div>
@@ -629,6 +703,19 @@ export default function UserManagementIndex({
                                     className="rounded-lg bg-[#367c3c] px-4 py-2 text-sm font-medium text-white hover:bg-[#2d6632]"
                                 >
                                     Reactivate Account
+                                </button>
+                            )}
+
+                            {/* Show password reset action for non-Super Admin accounts. */}
+                            {selectedUser.role !== "superadmin" && (
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setConfirmAction("reset-password")
+                                    }
+                                    className="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600"
+                                >
+                                    Reset Password
                                 </button>
                             )}
                         </div>
@@ -844,6 +931,8 @@ export default function UserManagementIndex({
                                 ? "Reactivate Account?"
                                 : confirmAction === "delete"
                                 ? "Delete Account?"
+                                : confirmAction === "reset-password"
+                                ? "Reset Password?"
                                 : "Reject Account?"}
                         </h2>
 
@@ -857,6 +946,8 @@ export default function UserManagementIndex({
                                 ? `Are you sure you want to reactivate ${selectedUser.name}'s account?`
                                 : confirmAction === "delete"
                                 ? `Are you sure you want to permanently delete ${selectedUser.name}'s account? This action cannot be undone.`
+                                : confirmAction === "reset-password"
+                                ? `Are you sure you want to generate a new temporary password for ${selectedUser.name}? Their current password will stop working, and they must change the new password on their next login.`
                                 : `Are you sure you want to reject ${selectedUser.name}'s account? Please provide a reason below.`}
                         </p>
 
@@ -937,6 +1028,23 @@ export default function UserManagementIndex({
                                         return;
                                     }
 
+                                    // Generate a new temporary password for the selected user.
+                                    if (confirmAction === "reset-password") {
+                                        router.post(
+                                            `/user-management/${selectedUser.id}/reset-password`,
+                                            {},
+                                            {
+                                                preserveScroll: true,
+                                                onSuccess: () => {
+                                                    setConfirmAction(null);
+                                                    setSelectedUser(null);
+                                                },
+                                            }
+                                        );
+
+                                        return;
+                                    }
+
                                     // Permanently delete the selected user account.
                                     if (confirmAction === "delete") {
                                         router.delete(
@@ -992,6 +1100,8 @@ export default function UserManagementIndex({
                                     ? "Reactivate Account"
                                     : confirmAction === "delete"
                                     ? "Delete Account"
+                                    : confirmAction === "reset-password"
+                                    ? "Reset Password"
                                     : "Reject Account"}
                             </button>
                         </div>

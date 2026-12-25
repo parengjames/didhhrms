@@ -166,6 +166,14 @@ Route::middleware([
     Route::patch('/user-management/{user}/reject', [UserManagementController::class, 'reject'])
         ->name('user-management.reject');
 
+    // Change the role assigned to an existing user account.
+    Route::patch('/user-management/{user}/role', [UserManagementController::class, 'updateRole'])
+        ->name('user-management.role.update');
+
+    // Reset the password of an existing user account.
+    Route::post('/user-management/{user}/reset-password', [UserManagementController::class, 'resetPassword'])
+        ->name('user-management.password.reset');
+
     // Permanently delete a user account.
     Route::delete('/user-management/{user}', [UserManagementController::class, 'destroy'])
         ->name('user-management.destroy');

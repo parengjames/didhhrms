@@ -15,6 +15,8 @@ import {
     UserCheck,
     UserCog,
     Users,
+    BarChart3,
+    Megaphone,
 } from "lucide-react";
 
 import AppLogo from "@/components/app-logo";
@@ -52,6 +54,11 @@ const mainNavItems: NavItem[] = [
         icon: CalendarCheck,
     },
     {
+        title: "Announcement",
+        href: "/announcements",
+        icon: Megaphone,
+    },
+    {
         title: "Document Management",
         href: "/hr-documents",
         icon: File,
@@ -60,6 +67,11 @@ const mainNavItems: NavItem[] = [
         title: "User Management",
         href: "/user-management",
         icon: UserCog,
+    },
+    {
+        title: "Reports",
+        href: "/hr-reports",
+        icon: BarChart3,
     },
     {
         title: "Configurations",

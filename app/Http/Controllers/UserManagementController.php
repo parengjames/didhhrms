@@ -158,6 +158,104 @@ class UserManagementController extends Controller
             ->with('temporary_password', $temporaryPassword);
     }
 
+
+    // Update the role of an existing user account.
+    public function updateRole(Request $request, User $user)
+    {
+        // Get the currently logged-in administrator.
+        $admin = Auth::user();
+
+        // Only Super Admin and HR Admin can change user roles.
+        abort_unless(
+            in_array($admin->role, [
+                User::ROLE_SUPERADMIN,
+                User::ROLE_HR_ADMIN,
+            ], true),
+            403
+        );
+
+        // Prevent administrators from changing their own roles.
+        abort_unless($user->id !== $admin->id, 403);
+
+        // Protect Super Admin accounts.
+        abort_unless(
+            $user->role !== User::ROLE_SUPERADMIN,
+            403
+        );
+
+        // Define the roles each administrator can assign.
+        $allowedRoles = $admin->role === User::ROLE_SUPERADMIN
+            ? [
+                User::ROLE_HR_ADMIN,
+                User::ROLE_HR_STAFF,
+                User::ROLE_EMPLOYEE,
+            ]
+            : [
+                User::ROLE_HR_STAFF,
+                User::ROLE_EMPLOYEE,
+            ];
+
+        // Validate the selected role.
+        $validated = $request->validate([
+            'role' => [
+                'required',
+                'string',
+                'in:' . implode(',', $allowedRoles),
+            ],
+        ]);
+
+        // Update the user's role.
+        $user->forceFill([
+            'role' => $validated['role'],
+        ])->save();
+
+        // Return a success notification.
+        return redirect()->back()->with(
+            'success',
+            'User role updated successfully.'
+        );
+    }
+
+    // Reset the password of an existing user account.
+    public function resetPassword(User $user)
+    {
+        // Get the currently logged-in administrator.
+        $admin = Auth::user();
+
+        // Only Super Admin and HR Admin can reset passwords.
+        abort_unless(
+            in_array($admin->role, [
+                User::ROLE_SUPERADMIN,
+                User::ROLE_HR_ADMIN,
+            ], true),
+            403
+        );
+
+        // Prevent administrators from resetting their own password here.
+        abort_unless($user->id !== $admin->id, 403);
+
+        // Protect Super Admin accounts.
+        abort_unless(
+            $user->role !== User::ROLE_SUPERADMIN,
+            403
+        );
+
+        // Generate a secure temporary password.
+        $temporaryPassword = Str::random(8);
+
+        // Update the password and require a change on next login.
+        $user->forceFill([
+            'password' => $temporaryPassword,
+            'must_change_password' => true,
+        ])->save();
+
+        // Return the temporary password through flash data.
+        return redirect()->back()
+            ->with('success', 'Temporary password generated successfully.')
+            ->with('temporary_password', $temporaryPassword);
+    }
+
+
     // Look up an existing employee using the official Employee ID.
     public function lookupEmployee(Request $request)
     {

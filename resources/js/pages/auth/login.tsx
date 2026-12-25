@@ -1,4 +1,4 @@
-import { Form, Head } from "@inertiajs/react";
+import { Form, Head, Link } from "@inertiajs/react";
 import InputError from "@/components/input-error";
 import PasswordInput from "@/components/password-input";
 import TextLink from "@/components/text-link";
@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import { store } from "@/routes/login";
 import { request } from "@/routes/password";
+import { ArrowLeft } from "lucide-react";
 
 type Props = {
     status?: string;
@@ -18,6 +19,16 @@ type Props = {
 export default function Login({ status, canResetPassword }: Props) {
     return (
         <>
+            <div className="mb-6">
+                <Link
+                    href="/"
+                    className="inline-flex items-center gap-2 text-sm font-medium text-gray-600 transition-colors hover:text-green-700 dark:text-gray-400 dark:hover:text-lime-400"
+                >
+                    <ArrowLeft className="h-4 w-4" />
+                    Back to Landing Page
+                </Link>
+            </div>
+
             <Head title="Log in" />
 
             <Form
